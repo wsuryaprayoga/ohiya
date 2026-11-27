@@ -7,7 +7,7 @@ const path = require('node:path');
 const ts = require('typescript');
 
 const output = fs.mkdtempSync(path.join(os.tmpdir(), 'ohiya-logic-'));
-for (const name of ['hydration', 'body-profile', 'periods', 'weather']) {
+for (const name of ['hydration', 'body-profile', 'periods', 'weather', 'history-chart']) {
   const input = fs.readFileSync(path.join(__dirname, '..', 'lib', `${name}.ts`), 'utf8');
   const compiled = ts.transpileModule(input, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   fs.writeFileSync(path.join(output, `${name}.js`), compiled.outputText);
@@ -17,6 +17,7 @@ const hydration = require(path.join(output, 'hydration.js'));
 const body = require(path.join(output, 'body-profile.js'));
 const periods = require(path.join(output, 'periods.js'));
 const weather = require(path.join(output, 'weather.js'));
+const historyChart = require(path.join(output, 'history-chart.js'));
 const date = (year, month, day) => new Date(year, month - 1, day, 12).getTime();
 
 test('old local records and settings survive the body profile extension', () => {
@@ -92,4 +93,17 @@ test('all WMO conditions have Indonesian labels and day/night icons', () => {
   assert.equal(weather.weatherCondition(0, true).icon, 'weather-sunny');
   assert.equal(weather.weatherCondition(0, false).icon, 'weather-night');
   assert.equal(weather.weatherCondition(999).label, 'Kondisi belum dikenal');
+});
+
+test('daily history chart accumulates intake and expands its Y axis beyond four liters', () => {
+  assert.deepEqual(historyChart.cumulativeTotals([0, 250, 500, 1000]), [0, 0, 250, 750, 1750]);
+  assert.deepEqual(historyChart.cumulativeTotals([]), [0]);
+  assert.deepEqual(historyChart.dailyChartAxis(1750, 2500), {
+    maxMl: 4000,
+    ticksMl: [4000, 3000, 2000, 1000, 0],
+  });
+  assert.equal(historyChart.dailyChartAxis(4700, 2500).maxMl, 5000);
+  assert.equal(historyChart.dailyChartAxis(5500, 2500).maxMl, 6000);
+  assert.equal(historyChart.dailyChartAxis(7200, 2500).maxMl, 8000);
+  assert.equal(historyChart.dailyChartAxis(3000, 8500).maxMl, 9000);
 });

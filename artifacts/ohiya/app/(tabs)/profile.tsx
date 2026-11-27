@@ -4,6 +4,7 @@ import { useAuth, useUser } from '@clerk/expo';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as StoreReview from 'expo-store-review';
 import { fonts, palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
 import {
@@ -39,6 +40,22 @@ const SoonTag = () => (
     <T w="medium" style={{ fontSize: 10, color: palette.blue }}>Segera</T>
   </View>
 );
+
+function SettingSwitch({ value, onValueChange, testID }: { value: boolean; onValueChange: (value: boolean) => void; testID?: string }) {
+  return (
+    <View style={styles.switchShell}>
+      <Switch
+        testID={testID}
+        value={value}
+        onValueChange={onValueChange}
+        trackColor={{ true: palette.white, false: palette.white }}
+        ios_backgroundColor={palette.white}
+        thumbColor={value ? palette.blueBright : palette.gray}
+        style={{ transform: [{ scale: 0.88 }] }}
+      />
+    </View>
+  );
+}
 
 function Stepper({ value, onChange, min, max, step = 1, suffix }: { value: number; onChange: (v: number) => void; min: number; max: number; step?: number; suffix: string }) {
   return (
@@ -136,12 +153,10 @@ export default function Profile() {
             label="Jadwal pengingat"
             sub="Ditampilkan di aplikasi, bukan notifikasi"
             right={
-              <Switch
+              <SettingSwitch
                 testID="reminder-switch"
                 value={settings.reminder.enabled}
                 onValueChange={(v) => void save({ reminder: { ...settings.reminder, enabled: v } }, v ? 'Jadwal pengingat aktif' : 'Jadwal pengingat nonaktif')}
-                trackColor={{ true: palette.blue, false: palette.line }}
-                thumbColor={palette.white}
               />
             }
           />
@@ -224,17 +239,32 @@ export default function Profile() {
           <Divider />
           <Row
             label="Getaran umpan balik"
-            right={<Switch value={settings.haptics} onValueChange={(v) => void save({ haptics: v }, v ? 'Getaran aktif' : 'Getaran mati')} trackColor={{ true: palette.blue, false: palette.line }} thumbColor={palette.white} />}
+            right={<SettingSwitch value={settings.haptics} onValueChange={(v) => void save({ haptics: v }, v ? 'Getaran aktif' : 'Getaran mati')} />}
           />
         </View>
 
         <T w="medium" style={styles.h2}>Privasi & data</T>
-        <View style={[styles.goal, { gap: 6 }]}>
-          <T style={{ fontSize: 13, color: palette.ink, lineHeight: 19 }}>
-            Catatan minum dan profil tubuh disimpan hanya di perangkat ini, terpisah untuk setiap akun Google. Tidak ada data hidrasi atau profil tubuh yang dikirim ke server. Jika cuaca diaktifkan, lokasi perkiraan dikirim untuk mencari kota dan cuaca, tanpa disimpan. Menghapus aplikasi juga menghapus catatan.
-          </T>
-        </View>
         <View style={[styles.card, { marginTop: 12 }]}>
+          <Row testID="privacy-policy" label="Kebijakan Privasi" onPress={() => router.push('/privacy')} />
+          <Divider />
+          <Row testID="contact-us" label="Hubungi kami" onPress={() => setInfo({ title: 'Hubungi kami', message: 'Alamat email dukungan Ohiya! belum disiapkan.' })} />
+          <Divider />
+          <Row
+            testID="rate-app"
+            label="Berikan kami rating"
+            onPress={async () => {
+              try {
+                if (!(await StoreReview.hasAction())) {
+                  toast.show('Rating tersedia saat Ohiya! dirilis di toko aplikasi.', 'err');
+                  return;
+                }
+                await StoreReview.requestReview();
+              } catch {
+                toast.show('Rating belum dapat dibuka. Coba lagi nanti.', 'err');
+              }
+            }}
+          />
+          <Divider />
           <Row testID="replay-onboarding" label="Lihat pengenalan lagi" onPress={() => router.push({ pathname: '/onboarding', params: { replay: '1' } })} />
           <Divider />
           <Press testID="clear-data" haptics="light" scaleTo={0.98} onPress={() => setConfirm('clear')}>
@@ -322,6 +352,7 @@ const styles = StyleSheet.create({
   badge: { flex: 1, backgroundColor: palette.mist, borderRadius: 15, padding: 10, alignItems: 'center', gap: 6 },
   badgeCircle: { width: 70, height: 70, borderRadius: 35, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   card: { borderWidth: 1, borderColor: palette.line, borderRadius: 15, overflow: 'hidden' },
+  switchShell: { width: 54, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: palette.white, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.lineSoft, shadowColor: palette.navy, shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 },
   rowLabel: { fontSize: 13, color: palette.ink },
   rowSub: { fontSize: 11, color: palette.gray, marginTop: 2 },
