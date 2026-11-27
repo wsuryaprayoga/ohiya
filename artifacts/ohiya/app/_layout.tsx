@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -23,9 +23,9 @@ import { T } from '@/components/ui';
 import { palette } from '@/constants/colors';
 import { setBaseUrl } from '@workspace/api-client-react';
 
-// Native bundles cannot resolve /api against the Metro server; use the shared
-// project domain, whose API path is routed to the API service on web and native.
-setBaseUrl(process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : null);
+// Browser requests stay on the preview's own origin so cookies and the Replit
+// access gate are shared. Native clients need an absolute API URL instead.
+setBaseUrl(Platform.OS !== 'web' && process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : null);
 
 SplashScreen.preventAutoHideAsync();
 

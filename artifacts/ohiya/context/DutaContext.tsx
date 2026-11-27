@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useAuth } from '@clerk/expo';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -47,10 +47,9 @@ export function DutaProvider({ children }: { children: React.ReactNode }) {
   const [syncRetry, setSyncRetry] = useState(0);
   const [syncFailureFor, setSyncFailureFor] = useState<string | null>(null);
 
-  // Runs before query effects; includes the current Clerk bearer token on native
-  // and the cross-origin Expo web preview, without putting it in local storage.
+  // Web uses same-origin Clerk cookies. Only native clients need bearer tokens.
   useLayoutEffect(() => {
-    setAuthTokenGetter(isSignedIn ? () => getToken() : null);
+    setAuthTokenGetter(Platform.OS !== 'web' && isSignedIn ? () => getToken() : null);
     return () => setAuthTokenGetter(null);
   }, [getToken, isSignedIn, userId]);
 

@@ -107,3 +107,26 @@ test('daily history chart accumulates intake and expands its Y axis beyond four 
   assert.equal(historyChart.dailyChartAxis(7200, 2500).maxMl, 8000);
   assert.equal(historyChart.dailyChartAxis(3000, 8500).maxMl, 9000);
 });
+
+test('daily trend at 21:36 never moves a 21:00 entry to 24:00', () => {
+  const from = new Date(2026, 10, 27, 0, 0).getTime();
+  const to = new Date(2026, 10, 28, 0, 0).getTime();
+  const now = new Date(2026, 10, 27, 21, 36).getTime();
+  const recordedAt = new Date(2026, 10, 27, 21, 0).getTime();
+  const future = new Date(2026, 10, 27, 23, 0).getTime();
+  const points = historyChart.dailyHistoryTimeline([
+    { timestamp: future, amountMl: 1000 },
+    { timestamp: recordedAt, amountMl: 250 },
+    { timestamp: recordedAt, amountMl: 250 },
+  ], from, to, now);
+  assert.deepEqual(points, [
+    { timestamp: from, ml: 0 },
+    { timestamp: recordedAt, ml: 500 },
+    { timestamp: now, ml: 500 },
+  ]);
+  assert.ok(points.every((point) => point.timestamp <= now));
+  assert.equal((points.at(-1).timestamp - from) / (to - from), 0.9);
+  const complete = historyChart.dailyHistoryTimeline([{ timestamp: recordedAt, amountMl: 250 }], from, to, to + 1000);
+  assert.deepEqual(complete.at(-1), { timestamp: to, ml: 250 });
+  assert.deepEqual(historyChart.dailyHistoryTimeline([], from, to, now), [{ timestamp: from, ml: 0 }, { timestamp: now, ml: 0 }]);
+});

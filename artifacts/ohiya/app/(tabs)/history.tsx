@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AppState, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import {
   addDays, addMonths, BULAN, drinkLabel, fmtDayMonth, fmtLiters, fmtLongDate, fmtTime, HARI_PENDEK, HydrationEntry,
   startOfDay, startOfMonth, startOfWeek, totalBetween,
 } from '@/lib/hydration';
-import { cumulativeTotals, dailyChartAxis } from '@/lib/history-chart';
+import { dailyChartAxis, dailyHistoryTimeline } from '@/lib/history-chart';
 import { LogSheet } from '@/components/LogSheet';
 import { formatDateRange, periodStart, shiftPeriod } from '@/lib/periods';
 import { Dialog, DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, StorageBanner, T, Toast, useToast } from '@/components/ui';
@@ -28,9 +28,18 @@ export default function History() {
   const { status, entries, settings, deleteEntry } = useHydration();
   const [mode, setMode] = useState<Mode>('week');
   const [anchor, setAnchor] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const [editing, setEditing] = useState<HydrationEntry | null>(null);
   const [deleting, setDeleting] = useState<HydrationEntry | null>(null);
   const toast = useToast();
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setNow(Date.now());
+    });
+    return () => { clearInterval(timer); listener.remove(); };
+  }, []);
 
   const range = useMemo(() => {
     if (mode === 'day') {
@@ -66,15 +75,10 @@ export default function History() {
     return out;
   }, [mode, entries, range]);
 
-  const dailyBuckets = useMemo(() => {
-    if (mode !== 'day') return [];
-    const buckets: number[] = [];
-    for (let hour = 0; hour < 24; hour += 4) {
-      buckets.push(totalBetween(entries, range.from + hour * 3600000, range.from + (hour + 4) * 3600000));
-    }
-    return buckets;
-  }, [mode, entries, range]);
-  const dailyPoints = useMemo(() => cumulativeTotals(dailyBuckets), [dailyBuckets]);
+  const dailyPoints = useMemo(
+    () => dailyHistoryTimeline(entries, range.from, range.to, Math.max(now, Date.now())),
+    [entries, range, now],
+  );
 
   const list = useMemo(
     () => entries.filter((e) => e.timestamp >= range.from && e.timestamp < range.to).sort((a, b) => b.timestamp - a.timestamp),
@@ -83,14 +87,15 @@ export default function History() {
   const total = list.reduce((s, e) => s + e.amountMl, 0);
   const days = Math.round((range.to - range.from) / 86400000);
   const lineMl = settings.dailyTargetMl;
-  const dailyAxis = dailyChartAxis(Math.max(...dailyPoints), lineMl);
+  const dailyAxis = dailyChartAxis(dailyPoints[dailyPoints.length - 1].ml, lineMl);
   const max = mode === 'day'
     ? dailyAxis.maxMl
     : Math.max(lineMl, ...bars.map((b) => b.ml), 1);
   const yTicks = mode === 'day'
     ? dailyAxis.ticksMl.map((ml) => ml / 1000)
     : [1, 0.75, 0.5, 0.25, 0].map((fraction) => (max * fraction) / 1000);
-  const trendPoints = dailyPoints.map((ml, i) => `${(i / (dailyPoints.length - 1)) * PLOT_WIDTH},${CHART_H - (ml / max) * CHART_H}`).join(' ');
+  const pointX = (timestamp: number) => ((timestamp - range.from) / (range.to - range.from)) * PLOT_WIDTH;
+  const trendPoints = dailyPoints.map((point) => `${pointX(point.timestamp)},${CHART_H - (point.ml / max) * CHART_H}`).join(' ');
   const targetY = CHART_H - (lineMl / max) * CHART_H;
   const isFuture = range.from >= periodStart(Date.now(), mode, settings.weekStart);
 
@@ -168,8 +173,8 @@ export default function History() {
                     })}
                     <Line x1={0} y1={targetY} x2={PLOT_WIDTH} y2={targetY} stroke={palette.blue} strokeWidth={1.5} strokeDasharray="6 4" />
                     <Polyline points={trendPoints} fill="none" stroke={palette.blueBright} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-                    {dailyPoints.map((ml, i) => (
-                      <Circle key={i} cx={(i / (dailyPoints.length - 1)) * PLOT_WIDTH} cy={CHART_H - (ml / max) * CHART_H} r={3.5} fill={palette.blueBright} stroke={palette.white} strokeWidth={1.5} />
+                    {dailyPoints.map((point, i) => (
+                      <Circle key={i} cx={pointX(point.timestamp)} cy={CHART_H - (point.ml / max) * CHART_H} r={3.5} fill={palette.blueBright} stroke={palette.white} strokeWidth={1.5} />
                     ))}
                   </Svg>
                   <T pointerEvents="none" style={[styles.targetTag, { top: Math.max(0, targetY - 15) }]}>target</T>
@@ -198,7 +203,9 @@ export default function History() {
           </View>
           {mode === 'day' ? (
             <View style={styles.dayXAxis}>
-              {[0, 4, 8, 12, 16, 20, 24].map((hour) => <T key={hour} style={[styles.axis, styles.dayXLabel]}>{hour}</T>)}
+              {[0, 4, 8, 12, 16, 20, 24].map((hour) => (
+                <T key={hour} style={[styles.axis, styles.dayXLabel, { left: `${hour / 24 * 100}%` }]}>{hour}</T>
+              ))}
             </View>
           ) : (
             <View style={{ flexDirection: 'row', marginLeft: 28, marginTop: 6 }}>
@@ -207,6 +214,9 @@ export default function History() {
               ))}
             </View>
           )}
+          {mode === 'day' && range.from <= now && now < range.to ? (
+            <T style={[styles.axis, { marginTop: 8, textAlign: 'right' }]}>Hari ini sampai {fmtTime(now)}</T>
+          ) : null}
         </View>
 
         <T w="medium" style={styles.h2}>Catatan</T>
@@ -304,8 +314,8 @@ const styles = StyleSheet.create({
   targetLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1, borderStyle: 'dashed', borderColor: palette.blue },
   plot: { flex: 1, height: CHART_H, position: 'relative' },
   targetTag: { position: 'absolute', right: 0, top: -14, fontSize: 9, color: palette.blue, backgroundColor: palette.white, paddingHorizontal: 3 },
-  dayXAxis: { flexDirection: 'row', marginLeft: 28, marginTop: 6 },
-  dayXLabel: { flex: 1, textAlign: 'center' },
+  dayXAxis: { position: 'relative', height: 14, marginLeft: 28, marginTop: 6 },
+  dayXLabel: { position: 'absolute', width: 24, marginLeft: -12, textAlign: 'center' },
   groupLabel: { fontSize: 13, color: palette.gray, marginBottom: 6 },
   listCard: { borderWidth: 1, borderColor: palette.line, borderRadius: 15 },
   divider: { height: 1, backgroundColor: palette.line, marginHorizontal: 14 },
