@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Linking, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { palette } from '@/constants/colors';
 import { useLocalWeather } from '@/hooks/useLocalWeather';
 import { weatherCondition } from '@/lib/weather';
-import { fmtTime } from '@/lib/hydration';
 import { Dialog, Press, T } from './ui';
 
 export function WeatherHeader({ name }: { name: string }) {
@@ -35,12 +34,6 @@ export function WeatherHeader({ name }: { name: string }) {
             <Press testID="weather-refresh" onPress={() => void weather.refresh()} accessibilityLabel="Perbarui cuaca" style={styles.refresh}>
               <MaterialCommunityIcons name="refresh" size={20} color={palette.blue} />
             </Press>
-          </View>
-          <View style={styles.attribution}>
-            <Press haptics={null} onPress={() => void Linking.openURL('https://open-meteo.com/')}><T style={styles.small}>Open-Meteo</T></Press>
-            <T style={styles.small}> · </T>
-            <Press haptics={null} onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')}><T style={styles.small}>© OpenStreetMap</T></Press>
-            <T style={styles.small}> · {fmtTime(new Date(data.observedAt).getTime())}</T>
           </View>
           {!data.city ? <T style={styles.hint}>Nama kota belum tersedia. Tekan lokasi untuk mencoba lagi.</T> : null}
         </>
@@ -76,7 +69,5 @@ const styles = StyleSheet.create({
   conditions: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 40 },
   description: { color: palette.gray, fontSize: 13 },
   refresh: { minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
-  attribution: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
-  small: { fontSize: 10, color: palette.gray },
   hint: { fontSize: 12, lineHeight: 17, marginTop: 4, color: palette.gray },
 });
