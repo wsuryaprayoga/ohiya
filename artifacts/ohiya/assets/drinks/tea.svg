@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32.191" height="33.641" viewBox="0 0 32.191 33.641" fill="none">
+<svg x="0.000" y="25.889" width="31.790" height="7.753" viewBox="0 0 31.7944 7.81354" preserveAspectRatio="none" overflow="visible">
+<g id="saucer">
+<path id="Vector" d="M15.8972 6.81354C24.1247 6.81354 30.7944 5.51213 30.7944 3.90677C30.7944 2.3014 24.1247 1 15.8972 1C7.6697 1 1 2.3014 1 3.90677C1 5.51213 7.6697 6.81354 15.8972 6.81354Z" fill="#EEE5CF" stroke-width="2" stroke="#342F2B"/>
+</g>
+</svg>
+
+<svg x="22.874" y="12.857" width="9.317" height="11.179" viewBox="0 0 9.31151 11.1622" preserveAspectRatio="none" overflow="visible">
+<g id="cup-handle">
+<path id="Vector" d="M2.09018 1.28304C6.81368 0.192998 8.63041 2.37307 8.26706 5.64319C7.90372 8.91331 5.72364 10.73 1.00014 10.0033" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#342F2B"/>
+</g>
+</svg>
+
+<svg x="3.617" y="8.400" width="22.747" height="20.530" viewBox="0 0 22.7107 20.5306" preserveAspectRatio="none" overflow="visible">
+<g id="cup">
+<path id="Vector" d="M1 3.90675C1.36335 8.63025 2.45339 14.8071 4.63346 17.3506C7.17689 20.2573 15.5339 20.2573 18.4406 17.3506C20.6207 14.4438 21.3474 8.26691 21.7107 3.90675H1Z" fill="#C5D2B5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#342F2B"/>
+<path id="Vector_2" d="M11.3554 6.81354C17.0745 6.81354 21.7107 5.51213 21.7107 3.90677C21.7107 2.3014 17.0745 1 11.3554 1C5.63627 1 1.00001 2.3014 1.00001 3.90677C1.00001 5.51213 5.63627 6.81354 11.3554 6.81354Z" fill="#B98559" stroke-width="2" stroke="#342F2B"/>
+</g>
+</svg>
+
+<svg x="17.452" y="12.075" width="5.609" height="12.132" viewBox="0 0 5.63346 12.174" preserveAspectRatio="none" overflow="visible">
+<g id="tea-bag">
+<path id="Vector" d="M2.09004 1.00006C3.18008 2.45344 2.81673 4.99687 2.81673 6.8136" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#342F2B"/>
+<path id="Vector_2" d="M1 6.81384H4.63346V11.174H1V6.81384Z" fill="#EEE5CF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#342F2B"/>
+</g>
+</svg>
+
+<svg x="12.862" y="0.000" width="3.493" height="7.527" viewBox="0 0 3.48367 7.45025" preserveAspectRatio="none" overflow="visible">
+<g id="steam">
+<path id="Vector" d="M1.92321 6.45019C-0.983564 4.27012 4.10328 3.18008 1.92321 1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#342F2B"/>
+</g>
+</svg>
+
+</svg>

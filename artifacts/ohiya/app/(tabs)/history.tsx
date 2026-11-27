@@ -1,0 +1,265 @@
+import React, { useMemo, useState } from 'react';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { palette } from '@/constants/colors';
+import { useHydration } from '@/context/HydrationContext';
+import {
+  addDays, addMonths, BULAN, drinkLabel, fmtDayMonth, fmtLiters, fmtLongDate, fmtTime, HARI_PENDEK, HydrationEntry,
+  startOfDay, startOfMonth, startOfWeek, totalBetween,
+} from '@/lib/hydration';
+import { LogSheet } from '@/components/LogSheet';
+import { Dialog, DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, StorageBanner, T, Toast, useToast } from '@/components/ui';
+
+type Mode = 'day' | 'week' | 'month';
+const MODES: { k: Mode; label: string }[] = [
+  { k: 'day', label: 'Harian' },
+  { k: 'week', label: 'Mingguan' },
+  { k: 'month', label: 'Bulanan' },
+];
+const CHART_H = 170;
+
+export default function History() {
+  const insets = useSafeAreaInsets();
+  const { status, entries, settings, deleteEntry } = useHydration();
+  const [mode, setMode] = useState<Mode>('week');
+  const [anchor, setAnchor] = useState(() => Date.now());
+  const [editing, setEditing] = useState<HydrationEntry | null>(null);
+  const [deleting, setDeleting] = useState<HydrationEntry | null>(null);
+  const toast = useToast();
+
+  const range = useMemo(() => {
+    if (mode === 'day') {
+      const from = startOfDay(anchor);
+      return { from, to: addDays(from, 1), label: fmtLongDate(from) };
+    }
+    if (mode === 'week') {
+      const from = startOfWeek(anchor, settings.weekStart);
+      const end = addDays(from, 6);
+      return { from, to: addDays(from, 7), label: `${fmtDayMonth(from)} - ${fmtDayMonth(end)} ${new Date(end).getFullYear()}` };
+    }
+    const from = startOfMonth(anchor);
+    const d = new Date(from);
+    return { from, to: addMonths(from, 1), label: `${BULAN[d.getMonth()]} ${d.getFullYear()}` };
+  }, [mode, anchor, settings.weekStart]);
+
+  const bars = useMemo(() => {
+    const out: { label: string; ml: number; showLabel: boolean }[] = [];
+    if (mode === 'day') {
+      for (let h = 0; h < 24; h += 4) {
+        out.push({ label: String(h), ml: totalBetween(entries, range.from + h * 3600000, range.from + (h + 4) * 3600000), showLabel: true });
+      }
+    } else {
+      for (let t = range.from; t < range.to; t = addDays(t, 1)) {
+        const d = new Date(t);
+        out.push({
+          label: mode === 'week' ? HARI_PENDEK[d.getDay()] : String(d.getDate()),
+          ml: totalBetween(entries, t, addDays(t, 1)),
+          showLabel: mode === 'week' || d.getDate() === 1 || d.getDate() % 5 === 0,
+        });
+      }
+    }
+    return out;
+  }, [mode, entries, range]);
+
+  const list = useMemo(
+    () => entries.filter((e) => e.timestamp >= range.from && e.timestamp < range.to).sort((a, b) => b.timestamp - a.timestamp),
+    [entries, range],
+  );
+  const total = list.reduce((s, e) => s + e.amountMl, 0);
+  const days = Math.round((range.to - range.from) / 86400000);
+  const lineMl = mode === 'day' ? null : settings.dailyTargetMl;
+  const max = Math.max(lineMl ?? 0, ...bars.map((b) => b.ml), mode === 'day' ? 1000 : 1);
+  const isFuture = range.to > Date.now();
+
+  const shift = (n: number) => {
+    haptic('select', settings.haptics);
+    setAnchor((a) => (mode === 'day' ? addDays(a, n) : mode === 'week' ? addDays(a, 7 * n) : addMonths(a, n)));
+  };
+
+  const groups = useMemo(() => {
+    const m: { day: number; items: HydrationEntry[] }[] = [];
+    for (const e of list) {
+      const d = startOfDay(e.timestamp);
+      const g = m[m.length - 1];
+      if (g && g.day === d) g.items.push(e);
+      else m.push({ day: d, items: [e] });
+    }
+    return m;
+  }, [list]);
+
+  const topPad = Math.max(insets.top, Platform.OS === 'web' ? 67 : 0) + 12;
+  if (status !== 'ready' && status !== 'error') return <View style={[styles.root, { paddingTop: topPad }]}><LoadingScreen /></View>;
+
+  return (
+    <View style={styles.root}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: topPad }]} contentInsetAdjustmentBehavior="automatic" showsVerticalScrollIndicator={false}>
+        <StorageBanner />
+        <T w="medium" style={styles.h1}>Riwayat</T>
+
+        <View style={styles.seg}>
+          {MODES.map((m) => (
+            <Press key={m.k} testID={`mode-${m.k}`} haptics="select" onPress={() => { setMode(m.k); setAnchor(Date.now()); }} style={[styles.segItem, mode === m.k && styles.segOn]}>
+              <T w={mode === m.k ? 'medium' : 'regular'} style={{ fontSize: 14, color: mode === m.k ? palette.white : palette.gray }}>{m.label}</T>
+            </Press>
+          ))}
+        </View>
+
+        <View style={styles.nav}>
+          <Press testID="prev" onPress={() => shift(-1)} style={styles.navBtn} haptics={null} accessibilityLabel="Sebelumnya">
+            <Icon src={ICONS.prev} w={14} h={15} />
+          </Press>
+          <T w="medium" style={{ fontSize: 15, color: palette.navy, flex: 1, textAlign: 'center' }}>{range.label}</T>
+          <Press testID="next" onPress={() => shift(1)} disabled={isFuture} style={styles.navBtn} haptics={null} accessibilityLabel="Berikutnya">
+            <Icon src={ICONS.next} w={14} h={15} />
+          </Press>
+        </View>
+
+        <View style={styles.stats}>
+          <View style={styles.stat}>
+            <T style={styles.statLabel}>Total</T>
+            <T w="medium" style={styles.statVal}>{fmtLiters(total)} <T style={styles.statUnit}>liter</T></T>
+          </View>
+          <View style={styles.stat}>
+            <T style={styles.statLabel}>{mode === 'day' ? 'Target harian' : 'Rata-rata / hari'}</T>
+            <T w="medium" style={styles.statVal}>
+              {mode === 'day' ? fmtLiters(settings.dailyTargetMl) : fmtLiters(total / days)} <T style={styles.statUnit}>liter</T>
+            </T>
+          </View>
+        </View>
+
+        <View style={styles.chartCard}>
+          <T style={{ fontSize: 10, color: '#214d7e', marginBottom: 6 }}>Liter</T>
+          <View style={{ flexDirection: 'row' }}>
+            <View style={{ height: CHART_H, justifyContent: 'space-between', width: 28 }}>
+              {[1, 0.75, 0.5, 0.25, 0].map((f) => (
+                <T key={f} style={styles.axis}>{((max * f) / 1000).toFixed(1)}</T>
+              ))}
+            </View>
+            <View style={{ flex: 1, height: CHART_H }}>
+              {lineMl ? (
+                <View style={[styles.targetLine, { bottom: (lineMl / max) * CHART_H }]}>
+                  <T style={styles.targetTag}>target</T>
+                </View>
+              ) : null}
+              <View style={styles.barsRow}>
+                {bars.map((b, i) => (
+                  <View key={i} style={styles.barCol}>
+                    <View
+                      style={[
+                        styles.bar,
+                        { height: Math.max(b.ml ? 3 : 0, (b.ml / max) * CHART_H), maxWidth: mode === 'month' ? 7 : 22 },
+                        lineMl && b.ml >= lineMl ? { backgroundColor: palette.blue } : null,
+                      ]}
+                    />
+                  </View>
+                ))}
+              </View>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', marginLeft: 28, marginTop: 6 }}>
+            {bars.map((b, i) => (
+              <T key={i} style={[styles.axis, { flex: 1, textAlign: 'center' }]} numberOfLines={1}>{b.showLabel ? b.label : ''}</T>
+            ))}
+          </View>
+        </View>
+
+        <T w="medium" style={styles.h2}>Catatan</T>
+        {groups.length === 0 ? (
+          <View style={styles.empty}>
+            <DrinkIcon type="water" size={42} />
+            <T w="medium" style={{ fontSize: 16, color: palette.ink, marginTop: 10 }}>Belum ada catatan</T>
+            <T style={{ fontSize: 13, color: palette.gray, textAlign: 'center', marginTop: 4 }}>
+              Catatan minum di periode ini akan muncul di sini. Catat dari tab Hari ini.
+            </T>
+          </View>
+        ) : (
+          groups.map((g) => (
+            <View key={g.day} style={{ marginBottom: 14 }}>
+              {mode !== 'day' ? (
+                <T style={styles.groupLabel}>
+                  {fmtDayMonth(g.day)} - {fmtLiters(g.items.reduce((s, e) => s + e.amountMl, 0))} L
+                </T>
+              ) : null}
+              <View style={styles.listCard}>
+                {g.items.map((e, i) => (
+                  <View key={e.id}>
+                    {i > 0 ? <View style={styles.divider} /> : null}
+                    <View style={styles.entry}>
+                      <View style={styles.entryIcon}><DrinkIcon type={e.drinkType} size={26} /></View>
+                      <View style={{ flex: 1 }}>
+                        <T style={{ fontSize: 15, color: palette.gray }}>{fmtTime(e.timestamp)}</T>
+                        <T w="light" style={{ fontSize: 12, color: palette.gray }}>{drinkLabel(e.drinkType)}</T>
+                      </View>
+                      <T style={{ fontSize: 22, color: palette.navy }}>{e.amountMl}<T style={{ fontSize: 14 }}> ml</T></T>
+                      <Press testID={`edit-${e.id}`} onPress={() => setEditing(e)} style={styles.act}>
+                        <T w="medium" style={{ color: palette.blue, fontSize: 12 }}>Ubah</T>
+                      </Press>
+                      <Press testID={`delete-${e.id}`} onPress={() => setDeleting(e)} style={[styles.act, { backgroundColor: palette.dangerSoft }]}>
+                        <T w="medium" style={{ color: palette.danger, fontSize: 12 }}>Hapus</T>
+                      </Press>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ))
+        )}
+      </ScrollView>
+
+      <LogSheet
+        visible={!!editing}
+        editing={editing}
+        onClose={() => setEditing(null)}
+        onSaved={(ok, msg) => toast.show(msg, ok ? 'ok' : 'err')}
+      />
+      <Dialog
+        visible={!!deleting}
+        title="Hapus catatan?"
+        message={deleting ? `${deleting.amountMl} ml ${drinkLabel(deleting.drinkType)} pukul ${fmtTime(deleting.timestamp)}, ${fmtDayMonth(deleting.timestamp)} akan dihapus permanen dari perangkat ini.` : ''}
+        confirmLabel="Hapus"
+        cancelLabel="Batal"
+        destructive
+        onCancel={() => setDeleting(null)}
+        onConfirm={async () => {
+          const target = deleting;
+          setDeleting(null);
+          if (!target) return;
+          const ok = await deleteEntry(target.id);
+          toast.show(ok ? 'Catatan dihapus' : 'Gagal menghapus', ok ? 'ok' : 'err');
+        }}
+      />
+      <Toast msg={toast.msg} bottom={24} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: palette.white },
+  content: { paddingHorizontal: 20, paddingBottom: 40 },
+  h1: { fontSize: 28, color: palette.navy, marginBottom: 14 },
+  h2: { fontSize: 18, color: palette.ink, marginTop: 22, marginBottom: 12 },
+  seg: { flexDirection: 'row', backgroundColor: palette.chip, borderRadius: 22, padding: 4 },
+  segItem: { flex: 1, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: palette.blue },
+  nav: { flexDirection: 'row', alignItems: 'center', marginTop: 16 },
+  navBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: palette.mist, alignItems: 'center', justifyContent: 'center' },
+  stats: { flexDirection: 'row', gap: 12, marginTop: 16 },
+  stat: { flex: 1, backgroundColor: palette.mist, borderRadius: 15, padding: 14 },
+  statLabel: { fontSize: 13, color: palette.gray },
+  statVal: { fontSize: 26, color: palette.blue, marginTop: 2 },
+  statUnit: { fontSize: 13, color: palette.gray },
+  chartCard: { marginTop: 14, borderWidth: 1, borderColor: palette.lineSoft, borderRadius: 20, padding: 14 },
+  axis: { fontSize: 10, color: palette.chartLabel },
+  barsRow: { ...StyleSheet.absoluteFill, flexDirection: 'row', alignItems: 'flex-end', borderBottomWidth: 1, borderBottomColor: palette.lineSoft },
+  barCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
+  bar: { width: '70%', backgroundColor: palette.blueBright, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
+  targetLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1, borderStyle: 'dashed', borderColor: palette.blue },
+  targetTag: { position: 'absolute', right: 0, top: -14, fontSize: 9, color: palette.blue },
+  groupLabel: { fontSize: 13, color: palette.gray, marginBottom: 6 },
+  listCard: { borderWidth: 1, borderColor: palette.line, borderRadius: 15 },
+  divider: { height: 1, backgroundColor: palette.line, marginHorizontal: 14 },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
+  entryIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: palette.mist, alignItems: 'center', justifyContent: 'center' },
+  act: { backgroundColor: palette.mist, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 6 },
+  empty: { alignItems: 'center', padding: 28, backgroundColor: palette.mist, borderRadius: 20 },
+});

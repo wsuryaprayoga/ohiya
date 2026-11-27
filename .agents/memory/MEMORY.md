@@ -1,0 +1,1 @@
+- [Ohiya product requirements](ohiya-product.md) — Figma fidelity, Google login, and device-only hydration data.

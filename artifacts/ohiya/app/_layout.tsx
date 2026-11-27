@@ -1,0 +1,84 @@
+import React, { useEffect } from 'react';
+import { View } from 'react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ClerkProvider } from '@clerk/expo';
+import { tokenCache } from '@clerk/expo/token-cache';
+import {
+  Fredoka_300Light,
+  Fredoka_400Regular,
+  Fredoka_500Medium,
+  Fredoka_600SemiBold,
+  useFonts,
+} from '@expo-google-fonts/fredoka';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { HydrationProvider } from '@/context/HydrationContext';
+import { T } from '@/components/ui';
+import { palette } from '@/constants/colors';
+
+SplashScreen.preventAutoHideAsync();
+
+const queryClient = new QueryClient();
+const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '';
+const proxyUrl = process.env.EXPO_PUBLIC_CLERK_PROXY_URL || undefined;
+
+function RootLayoutNav() {
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.white } }}>
+      <Stack.Screen name="index" options={{ animation: 'fade' }} />
+      <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
+      <Stack.Screen name="login" options={{ animation: 'fade' }} />
+      <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    Fredoka_300Light,
+    Fredoka_400Regular,
+    Fredoka_500Medium,
+    Fredoka_600SemiBold,
+  });
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync();
+    }
+  }, [fontsLoaded, fontError]);
+
+  if (!fontsLoaded && !fontError) return null;
+
+  if (!publishableKey) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', padding: 32, backgroundColor: palette.white }}>
+        <T w="medium" style={{ fontSize: 22 }}>Konfigurasi login belum lengkap</T>
+        <T style={{ color: palette.gray, marginTop: 8 }}>Kunci Clerk tidak ditemukan. Muat ulang aplikasi setelah konfigurasi tersedia.</T>
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaProvider>
+      <ErrorBoundary>
+        <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache} proxyUrl={proxyUrl}>
+          <QueryClientProvider client={queryClient}>
+            <HydrationProvider>
+              <GestureHandlerRootView style={{ flex: 1 }}>
+                <KeyboardProvider>
+                  <StatusBar style="dark" />
+                  <RootLayoutNav />
+                </KeyboardProvider>
+              </GestureHandlerRootView>
+            </HydrationProvider>
+          </QueryClientProvider>
+        </ClerkProvider>
+      </ErrorBoundary>
+    </SafeAreaProvider>
+  );
+}

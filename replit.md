@@ -1,10 +1,11 @@
-# [Project name]
+# Ohiya!
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+An Indonesian mobile drinking tracker based on the user's Ohiya! Figma designs, with Google sign-in and device-local hydration records.
 
 ## Run & Operate
 
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/ohiya run dev` — mobile app; run through its managed workflow for preview environment variables
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
@@ -26,7 +27,9 @@ _Populate as you build — short repo map plus pointers to the source-of-truth f
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Preserve the supplied Figma design rather than inventing a replacement visual identity.
+- Google sign-in provides online identity only; hydration records and preferences remain on the device, isolated per account.
+- Do not add cloud synchronization or server-side hydration storage without the user's approval.
 
 ## Product
 
