@@ -213,10 +213,6 @@ export default function DutaScreen() {
               <Stat label="Rekrutan langsung" value={d.recruits} active={d.activeRecruits} pct={d.activeRecruitsPercent} color={palette.blue} />
               <Stat label="Jaringan level 2" value={d.network} active={d.activeNetwork} pct={d.activeNetworkPercent} color={palette.cyan} />
             </View>
-            <T w="light" style={styles.note}>
-              Aktif = mencatat minum dalam {d.activityWindowDays} hari terakhir (hari ini dan {d.activityWindowDays - 1} hari sebelumnya, WIB).
-            </T>
-
             {/* Chart */}
             <View style={styles.card}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 12 }}>
@@ -242,17 +238,6 @@ export default function DutaScreen() {
               )}
             </View>
 
-            {/* Rules */}
-            <View style={[styles.card, { backgroundColor: palette.mist, borderColor: palette.mistBorder }]}>
-              <T w="medium" style={styles.h2}>Aturan komisi simulasi</T>
-              <Rule a="Rekrutan langsung, bulan ke-1" b="Rp10.000" />
-              <Rule a="Rekrutan langsung, bulan ke-2 s/d 12" b="Rp5.000/bln" />
-              <Rule a="Level 2, bulan ke-1 s/d 6" b="Rp2.000/bln" />
-              <Rule a="Level 3 dan seterusnya" b="Tidak ada" />
-              <T w="light" style={[styles.note, { marginTop: 8 }]}>
-                Dihitung per bulan berlangganan simulasi. Angka ini simulasi dan tidak dapat ditarik.
-              </T>
-            </View>
           </>
         ) : (
           <View style={styles.errorCard}>
@@ -281,15 +266,6 @@ function Stat({ label, value, active, pct, color }: { label: string; value: numb
       <T style={{ fontSize: 12, color: palette.slate, marginTop: 4 }}>
         {`${Math.round(p)}% aktif (${active}/${value})`}
       </T>
-    </View>
-  );
-}
-
-function Rule({ a, b }: { a: string; b: string }) {
-  return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingVertical: 5 }}>
-      <T style={{ fontSize: 13, color: palette.ink, flex: 1 }}>{a}</T>
-      <T w="medium" style={{ fontSize: 13, color: palette.blueDeep }}>{b}</T>
     </View>
   );
 }
