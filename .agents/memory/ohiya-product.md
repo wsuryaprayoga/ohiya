@@ -14,3 +14,15 @@ All hydration data should remain in the user's device memory. The user explicitl
 **Why:** The original request says “Semua data disimpan dalam memory device user,” and the user chose “Login sungguhan dengan Google” when asked.
 
 **How to apply:** Treat authentication as online identity, but do not add cloud storage or synchronization for hydration records without asking. Keep local records separated by signed-in account.
+
+The user requires GPS-based city lookup and current weather, temperature, humidity, and a weather icon on the home screen, considering this important for future development.
+
+**Why:** The user explicitly identified these as part of their home-screen design and requested functional support.
+
+**How to apply:** Preserve these requirements when extending the home screen; do not replace actual location and weather with fixed sample values.
+
+The body profile must include gender (Laki-laki/Perempuan), age (5–70 years), weight with Kg/Lbs, activity (Ringan/Sedang/Aktif), and exercise frequency (Tidak pernah/Jarang/Rutin). Gender, age, activity, and exercise frequency use dropdowns.
+
+**Why:** The user explicitly specified these profile fields and choices.
+
+**How to apply:** Keep these options and age limits when extending the local body profile.
