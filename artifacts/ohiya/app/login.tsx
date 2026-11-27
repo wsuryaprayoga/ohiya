@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { reloadAppAsync } from 'expo';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
 import { useAuth, useSSO } from '@clerk/expo';
@@ -34,13 +35,19 @@ export default function Login() {
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sessionRecovery, setSessionRecovery] = useState(false);
 
   if (isLoaded && isSignedIn) return <Redirect href="/home" />;
 
   const signIn = async () => {
     if (busy) return;
+    if (isSignedIn) {
+      router.replace('/home');
+      return;
+    }
     setBusy(true);
     setError(null);
+    setSessionRecovery(false);
     try {
       const { createdSessionId, setActive, signUp, authSessionResult } = await startSSOFlow({
         strategy: 'oauth_google',
@@ -67,7 +74,13 @@ export default function Login() {
       }
       haptic('warning');
     } catch (err) {
-      setError(`Login gagal: ${describeError(err)}`);
+      const details = describeError(err);
+      if (/already signed in/i.test(details)) {
+        setError('Sesi login sudah aktif, tetapi pratinjau belum memperbarui statusnya. Muat ulang pratinjau untuk melanjutkan.');
+        setSessionRecovery(true);
+      } else {
+        setError(`Login gagal: ${details}`);
+      }
       haptic('warning');
     } finally {
       setBusy(false);
@@ -90,6 +103,19 @@ export default function Login() {
       {error ? (
         <View style={styles.err} accessibilityLiveRegion="polite">
           <T style={{ color: palette.danger, fontSize: 13, lineHeight: 18 }}>{error}</T>
+          {sessionRecovery ? (
+            <Press
+              testID="reload-after-existing-session"
+              onPress={() => {
+                if (Platform.OS === 'web') window.location.reload();
+                else void reloadAppAsync();
+              }}
+              haptics="light"
+              style={{ alignSelf: 'flex-start', marginTop: 9, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 12, backgroundColor: palette.white }}
+            >
+              <T w="medium" style={{ color: palette.blueDeep, fontSize: 13 }}>Muat ulang sesi</T>
+            </Press>
+          ) : null}
         </View>
       ) : null}
 
