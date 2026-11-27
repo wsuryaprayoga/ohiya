@@ -44,7 +44,12 @@ export default function Login() {
     try {
       const { createdSessionId, setActive, signUp, authSessionResult } = await startSSOFlow({
         strategy: 'oauth_google',
-        redirectUrl: AuthSession.makeRedirectUri({ scheme: 'ohiya', path: 'sso-callback' }),
+        // Browsers must finish OAuth on the current web origin. The custom
+        // scheme is only registered by the native app, so using it on web
+        // leaves Clerk waiting for a callback the browser cannot receive.
+        ...(Platform.OS !== 'web'
+          ? { redirectUrl: AuthSession.makeRedirectUri({ scheme: 'ohiya', path: 'sso-callback' }) }
+          : {}),
       });
       if (createdSessionId && setActive) {
         await setActive({ session: createdSessionId });
