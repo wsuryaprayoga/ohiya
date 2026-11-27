@@ -35,8 +35,10 @@ const proxyUrl = process.env.EXPO_PUBLIC_CLERK_PROXY_URL || undefined;
 function RootLayoutNav() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.white } }}>
-      <Stack.Screen name="index" options={{ animation: 'fade' }} />
-      <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
+      {/* These screens animate their own content. A second native-stack fade
+          on top of the image/content fades caused a visible flicker. */}
+      <Stack.Screen name="index" options={{ animation: 'none' }} />
+      <Stack.Screen name="onboarding" options={{ animation: 'none' }} />
       <Stack.Screen name="login" options={{ animation: 'fade' }} />
       <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
     </Stack>

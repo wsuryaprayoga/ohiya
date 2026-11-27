@@ -59,7 +59,7 @@ export default function Onboarding() {
     <View style={styles.root}>
       <StatusBar style="light" />
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
-        <Image source={slide.img} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+        <Image source={slide.img} style={StyleSheet.absoluteFill} contentFit="cover" />
       </Animated.View>
       <View style={styles.dim} />
       <View style={[styles.top, { paddingTop: Math.max(insets.top, Platform.OS === 'web' ? 67 : 0) + 12 }]}>

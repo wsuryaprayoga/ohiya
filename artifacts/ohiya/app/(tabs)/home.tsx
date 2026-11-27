@@ -125,13 +125,13 @@ export default function Home() {
           ))}
         </View>
 
-        <Press testID="duta-banner" haptics="light" scaleTo={0.98} onPress={() => setInfo('duta')} style={styles.banner}>
-          <Image source={require('@/assets/photos/home-imgChatGptImageNov212026040540Pm3.jpg')} style={styles.bannerImg} contentFit="cover" contentPosition="top" />
-          <View style={styles.bannerText}>
-            <T w="medium" style={{ color: palette.white, fontSize: 15 }}>Jadi Duta Sekarang!</T>
-            <T w="medium" style={{ color: palette.white, fontSize: 13 }}>Sebarkan Kebaikan</T>
-            <T w="medium" style={{ color: palette.white, fontSize: 13 }}>Dapatkan Penghasilan.</T>
-          </View>
+        <Press testID="duta-banner" accessibilityLabel="Jadi Duta Sekarang" haptics="light" scaleTo={0.98} onPress={() => setInfo('duta')} style={styles.banner}>
+          <Image
+            source={require('@/assets/photos/duta-banner.png')}
+            style={StyleSheet.absoluteFill}
+            contentFit="contain"
+            accessibilityLabel="Jadi Duta Sekarang. Sebarkan Kebaikan. Dapatkan Penghasilan."
+          />
         </Press>
 
         <PrimaryButton testID="log-hydration" label="+ Catat Hidrasi" onPress={() => setSheet({ open: true, type: 'water' })} style={{ marginTop: 16 }} />
@@ -191,7 +191,5 @@ const styles = StyleSheet.create({
     borderWidth: Platform.OS === 'web' ? 1 : 0, borderColor: '#f0f0f0',
   },
   drinkLabel: { fontSize: 9, color: palette.gray },
-  banner: { marginTop: 18, height: 86, borderRadius: 22, overflow: 'hidden', flexDirection: 'row', backgroundColor: palette.bannerBlue },
-  bannerImg: { width: '47%', height: '100%' },
-  bannerText: { flex: 1, justifyContent: 'center', paddingHorizontal: 12 },
+  banner: { marginTop: 18, width: '100%', aspectRatio: 645 / 167, borderRadius: 22, overflow: 'hidden', backgroundColor: palette.bannerBlue },
 });

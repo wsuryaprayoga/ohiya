@@ -89,7 +89,6 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row', justifyContent: 'space-around', backgroundColor: palette.white, paddingTop: 10, paddingHorizontal: 16,
-    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line,
   },
   item: { alignItems: 'center', gap: 4, minWidth: 64 },
   circle: {

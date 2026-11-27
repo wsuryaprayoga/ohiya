@@ -74,13 +74,13 @@ export function BodyProfileSheet({ visible, settings, onClose, onSave }: {
 
   return (
     <Sheet visible={visible} onClose={saving ? () => {} : onClose} title="Profil tubuh">
-        <KeyboardAwareScrollViewCompat bottomOffset={80} style={{ maxHeight: 620 }} keyboardShouldPersistTaps="handled" nestedScrollEnabled showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 8 }}>
+        <KeyboardAwareScrollViewCompat bottomOffset={80} style={{ width: '100%', maxHeight: 620 }} keyboardShouldPersistTaps="handled" nestedScrollEnabled showsVerticalScrollIndicator={false} contentContainerStyle={{ width: '100%', paddingBottom: 8 }}>
           <Dropdown testID="gender" label="Jenis kelamin" value={gender} options={GENDERS} onChange={setGender} placeholder="Pilih jenis kelamin" />
           <Dropdown testID="age" label="Usia" value={age} options={AGES} onChange={setAge} placeholder="Pilih usia" />
 
           <T style={[st.label, { marginTop: 14 }]}>Berat badan</T>
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-            <TextInput testID="weight-input" value={text} onChangeText={onText} keyboardType="decimal-pad" placeholder={unit === 'kg' ? 'Contoh: 60' : 'Contoh: 132'} placeholderTextColor="#b5b5b5" style={[st.input, { flex: 1 }, invalid && { borderColor: palette.danger }]} />
+          <View style={st.weightRow}>
+            <TextInput testID="weight-input" value={text} onChangeText={onText} keyboardType="decimal-pad" placeholder={unit === 'kg' ? 'Contoh: 60' : 'Contoh: 132'} placeholderTextColor="#b5b5b5" style={[st.input, { flex: 1, minWidth: 0 }, invalid && { borderColor: palette.danger }]} />
             <View style={st.seg}>
               {(['kg', 'lbs'] as WeightUnit[]).map((u) => (
                 <Press key={u} testID={`unit-${u}`} haptics="select" onPress={() => switchUnit(u)} style={[st.segBtn, unit === u && { backgroundColor: palette.blue }]}>
@@ -112,8 +112,9 @@ export function BodyProfileSheet({ visible, settings, onClose, onSave }: {
 const st = StyleSheet.create({
   label: { fontSize: 13, color: palette.gray, marginBottom: 8 },
   input: { height: 52, borderWidth: 1, borderColor: '#adadad', borderRadius: 50, paddingHorizontal: 18, fontFamily: fonts.regular, fontSize: 16, color: palette.navy },
-  seg: { flexDirection: 'row', backgroundColor: palette.chip, borderRadius: 26, padding: 4, gap: 4 },
-  segBtn: { width: 52, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  weightRow: { width: '100%', minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  seg: { flexDirection: 'row', flexShrink: 0, backgroundColor: palette.chip, borderRadius: 24, padding: 3, gap: 2 },
+  segBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   hint: { fontSize: 12, color: palette.gray, marginTop: 6, lineHeight: 17 },
   note: { marginTop: 12, backgroundColor: palette.mist, borderWidth: 1, borderColor: palette.mistBorder, borderRadius: 12, padding: 12 },
 });
