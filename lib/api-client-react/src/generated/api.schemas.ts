@@ -5,6 +5,56 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface DutaEnrollment {
+  /** @maxLength 20 */
+  referralCode?: string;
+  consentActivity: true;
+  simulationAcknowledged: true;
+}
+
+export interface DutaActivity {
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  lastLoggedDate: string | null;
+}
+
+export interface DutaMembership {
+  referralCode: string;
+  /** @nullable */
+  joinedAt: string | null;
+  /** @nullable */
+  activeUntil: string | null;
+  active: boolean;
+  premiumActive: boolean;
+  currentPeriod: number;
+  simulation: boolean;
+  monthlyFeeIdr: number;
+  activitySharing: boolean;
+}
+
+export interface DutaMonth {
+  month: string;
+  recruits: number;
+  network: number;
+}
+
+export interface DutaDashboard {
+  membership: DutaMembership;
+  recruits: number;
+  network: number;
+  activeRecruits: number;
+  activeNetwork: number;
+  activeRecruitsPercent: number;
+  activeNetworkPercent: number;
+  commissionIdr: number;
+  recruitCommissionIdr: number;
+  networkCommissionIdr: number;
+  activityWindowDays: number;
+  chart: DutaMonth[];
+}
+
 export interface WeatherLocation {
   /**
      * @minimum -90
@@ -32,4 +82,17 @@ export interface LocalWeather {
 export interface HealthStatus {
   status: string;
 }
+
+export type GetDutaDashboardParams = {
+months?: GetDutaDashboardMonths;
+};
+
+export type GetDutaDashboardMonths = typeof GetDutaDashboardMonths[keyof typeof GetDutaDashboardMonths];
+
+
+export const GetDutaDashboardMonths = {
+  NUMBER_3: 3,
+  NUMBER_6: 6,
+  NUMBER_12: 12,
+} as const;
 

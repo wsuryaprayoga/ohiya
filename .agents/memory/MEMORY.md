@@ -1,1 +1,2 @@
 - [Ohiya product requirements](ohiya-product.md) — Figma fidelity, Google login, and device-only hydration data.
+- [Duta program rules](duta-product.md) — Two-level referral commissions, subscription simulations, and the approved activity-date privacy exception.

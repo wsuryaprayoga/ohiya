@@ -28,8 +28,9 @@ _Populate as you build — short repo map plus pointers to the source-of-truth f
 ## Architecture decisions
 
 - Preserve the supplied Figma design rather than inventing a replacement visual identity.
-- Google sign-in provides online identity only; hydration records and preferences remain on the device, isolated per account.
+- Google sign-in provides online identity; hydration records and preferences remain on the device, isolated per account.
 - Do not add cloud synchronization or server-side hydration storage without the user's approval.
+- Approved Duta exception: store referral relationships, simulation membership periods, and only the latest recording date after Duta consent. Never upload hydration contents or amounts. Duta payment QR and commissions are explicitly simulations until real payment verification exists.
 - Body profile uses canonical kilograms with Kg/Lbs presentation; new optional profile fields must remain compatible with existing device data.
 - Weather uses foreground location only after consent. Approximate coordinates are processed by the API without persistence or request-body logging, using Open-Meteo and OpenStreetMap Nominatim; no hydration/body data is accepted by the weather endpoint.
 - Public weather providers have service/usage limits; assess their terms and select an appropriate provider plan before commercial-scale rollout.

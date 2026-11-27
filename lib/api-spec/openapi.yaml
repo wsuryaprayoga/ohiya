@@ -11,6 +11,70 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /duta/dashboard:
+    get:
+      operationId: getDutaDashboard
+      tags: [duta]
+      summary: Authenticated two-level Duta dashboard, simulation only
+      parameters:
+        - in: query
+          name: months
+          schema: { type: integer, enum: [3, 6, 12], default: 6 }
+      responses:
+        "200":
+          description: Duta account and referral aggregates for the signed-in user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DutaDashboard"
+        "401":
+          description: Sign-in required
+        "400":
+          description: Invalid month range
+  /duta/subscription/simulate:
+    post:
+      operationId: simulateDutaSubscription
+      tags: [duta]
+      summary: Activate one simulated monthly period, never a real payment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DutaEnrollment"
+      responses:
+        "200":
+          description: Simulated subscription activated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DutaMembership"
+        "400":
+          description: Invalid referral or consent
+        "401":
+          description: Sign-in required
+        "409":
+          description: Subscription is already active
+  /duta/activity:
+    put:
+      operationId: updateDutaActivity
+      tags: [duta]
+      summary: Store only the latest local hydration calendar date for consenting Duta accounts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DutaActivity"
+      responses:
+        "204":
+          description: Latest date stored without any hydration contents
+        "400":
+          description: Invalid date
+        "401":
+          description: Sign-in required
+        "403":
+          description: User has not opted into Duta activity sharing
   /weather:
     post:
       operationId: getLocalWeather
@@ -51,6 +115,68 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 components:
   schemas:
+    DutaEnrollment:
+      type: object
+      additionalProperties: false
+      required: [consentActivity, simulationAcknowledged]
+      properties:
+        referralCode:
+          type: string
+          maxLength: 20
+        consentActivity:
+          type: boolean
+          enum: [true]
+        simulationAcknowledged:
+          type: boolean
+          enum: [true]
+    DutaActivity:
+      type: object
+      additionalProperties: false
+      required: [lastLoggedDate]
+      properties:
+        lastLoggedDate:
+          type: [string, "null"]
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+    DutaMembership:
+      type: object
+      required: [referralCode, joinedAt, activeUntil, active, premiumActive, currentPeriod, simulation, monthlyFeeIdr, activitySharing]
+      properties:
+        referralCode: { type: string }
+        joinedAt: { type: [string, "null"] }
+        activeUntil: { type: [string, "null"] }
+        active: { type: boolean }
+        premiumActive: { type: boolean }
+        currentPeriod: { type: integer }
+        simulation: { type: boolean }
+        monthlyFeeIdr: { type: integer }
+        activitySharing: { type: boolean }
+    DutaMonth:
+      type: object
+      required: [month, recruits, network]
+      properties:
+        month: { type: string }
+        recruits: { type: integer }
+        network: { type: integer }
+    DutaDashboard:
+      type: object
+      required: [membership, recruits, network, activeRecruits, activeNetwork, activeRecruitsPercent, activeNetworkPercent, commissionIdr, recruitCommissionIdr, networkCommissionIdr, chart, activityWindowDays]
+      properties:
+        membership:
+          $ref: "#/components/schemas/DutaMembership"
+        recruits: { type: integer }
+        network: { type: integer }
+        activeRecruits: { type: integer }
+        activeNetwork: { type: integer }
+        activeRecruitsPercent: { type: number }
+        activeNetworkPercent: { type: number }
+        commissionIdr: { type: integer }
+        recruitCommissionIdr: { type: integer }
+        networkCommissionIdr: { type: integer }
+        activityWindowDays: { type: integer }
+        chart:
+          type: array
+          items:
+            $ref: "#/components/schemas/DutaMonth"
     WeatherLocation:
       type: object
       additionalProperties: false

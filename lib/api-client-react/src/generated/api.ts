@@ -25,6 +25,11 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  DutaActivity,
+  DutaDashboard,
+  DutaEnrollment,
+  DutaMembership,
+  GetDutaDashboardParams,
   HealthStatus,
   LocalWeather,
   WeatherLocation
@@ -56,6 +61,290 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetDutaDashboardUrl = (params?: GetDutaDashboardParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/duta/dashboard?${stringifiedParams}` : `/api/duta/dashboard`
+}
+
+/**
+ * @summary Authenticated two-level Duta dashboard, simulation only
+ */
+export const getDutaDashboard = async (params?: GetDutaDashboardParams, options?: Parameters<typeof customFetch>[1]): Promise<DutaDashboard> => {
+
+  return customFetch<DutaDashboard>(getGetDutaDashboardUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDutaDashboardQueryKey = (params?: GetDutaDashboardParams,) => {
+    return [
+    `/api/duta/dashboard`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetDutaDashboardQueryOptions = <TData = Awaited<ReturnType<typeof getDutaDashboard>>, TError = ErrorType<void>>(params?: GetDutaDashboardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDutaDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDutaDashboardQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDutaDashboard>>> = ({ signal }) => getDutaDashboard(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDutaDashboard>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDutaDashboardQueryResult = NonNullable<Awaited<ReturnType<typeof getDutaDashboard>>>
+export type GetDutaDashboardQueryError = ErrorType<void>
+
+
+export function useGetDutaDashboard<TData = Awaited<ReturnType<typeof getDutaDashboard>>, TError = ErrorType<void>>(
+ params: undefined |  GetDutaDashboardParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDutaDashboard>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDutaDashboard>>,
+          TError,
+          Awaited<ReturnType<typeof getDutaDashboard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDutaDashboard<TData = Awaited<ReturnType<typeof getDutaDashboard>>, TError = ErrorType<void>>(
+ params?: GetDutaDashboardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDutaDashboard>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDutaDashboard>>,
+          TError,
+          Awaited<ReturnType<typeof getDutaDashboard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDutaDashboard<TData = Awaited<ReturnType<typeof getDutaDashboard>>, TError = ErrorType<void>>(
+ params?: GetDutaDashboardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDutaDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Authenticated two-level Duta dashboard, simulation only
+ */
+
+export function useGetDutaDashboard<TData = Awaited<ReturnType<typeof getDutaDashboard>>, TError = ErrorType<void>>(
+ params?: GetDutaDashboardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDutaDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDutaDashboardQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSimulateDutaSubscriptionUrl = () => {
+
+
+
+
+  return `/api/duta/subscription/simulate`
+}
+
+/**
+ * @summary Activate one simulated monthly period, never a real payment
+ */
+export const simulateDutaSubscription = async (dutaEnrollment: DutaEnrollment, options?: Parameters<typeof customFetch>[1]): Promise<DutaMembership> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<DutaMembership>(getSimulateDutaSubscriptionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(dutaEnrollment)
+  }
+);}
+
+
+
+
+
+export const getSimulateDutaSubscriptionMutationKey = () => ['simulateDutaSubscription'] as const;
+
+export const getSimulateDutaSubscriptionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof simulateDutaSubscription>>, TError,SimulateDutaSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof simulateDutaSubscription>>, TError,SimulateDutaSubscriptionMutationVariables, TContext> => {
+
+const mutationKey = getSimulateDutaSubscriptionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof simulateDutaSubscription>>, SimulateDutaSubscriptionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  simulateDutaSubscription(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SimulateDutaSubscriptionMutationResult = NonNullable<Awaited<ReturnType<typeof simulateDutaSubscription>>>
+    export type SimulateDutaSubscriptionMutationBody = BodyType<DutaEnrollment>
+    export type SimulateDutaSubscriptionMutationError = ErrorType<void>
+    export type SimulateDutaSubscriptionMutationVariables = {data: BodyType<DutaEnrollment>}
+
+    /**
+ * @summary Activate one simulated monthly period, never a real payment
+ */
+export const useSimulateDutaSubscription = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof simulateDutaSubscription>>, TError,SimulateDutaSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof simulateDutaSubscription>>,
+        TError,
+        SimulateDutaSubscriptionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSimulateDutaSubscriptionMutationOptions(options), queryClient);
+    }
+
+export const getUpdateDutaActivityUrl = () => {
+
+
+
+
+  return `/api/duta/activity`
+}
+
+/**
+ * @summary Store only the latest local hydration calendar date for consenting Duta accounts
+ */
+export const updateDutaActivity = async (dutaActivity: DutaActivity, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getUpdateDutaActivityUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(dutaActivity)
+  }
+);}
+
+
+
+
+
+export const getUpdateDutaActivityMutationKey = () => ['updateDutaActivity'] as const;
+
+export const getUpdateDutaActivityMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDutaActivity>>, TError,UpdateDutaActivityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateDutaActivity>>, TError,UpdateDutaActivityMutationVariables, TContext> => {
+
+const mutationKey = getUpdateDutaActivityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDutaActivity>>, UpdateDutaActivityMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateDutaActivity(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateDutaActivityMutationResult = NonNullable<Awaited<ReturnType<typeof updateDutaActivity>>>
+    export type UpdateDutaActivityMutationBody = BodyType<DutaActivity>
+    export type UpdateDutaActivityMutationError = ErrorType<void>
+    export type UpdateDutaActivityMutationVariables = {data: BodyType<DutaActivity>}
+
+    /**
+ * @summary Store only the latest local hydration calendar date for consenting Duta accounts
+ */
+export const useUpdateDutaActivity = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDutaActivity>>, TError,UpdateDutaActivityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateDutaActivity>>,
+        TError,
+        UpdateDutaActivityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateDutaActivityMutationOptions(options), queryClient);
+    }
 
 export const getGetLocalWeatherUrl = () => {
 

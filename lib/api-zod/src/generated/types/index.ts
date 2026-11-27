@@ -6,6 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './dutaActivity';
+export * from './dutaDashboard';
+export * from './dutaEnrollment';
+export * from './dutaMembership';
+export * from './dutaMonth';
+export * from './getDutaDashboardMonths';
+export * from './getDutaDashboardParams';
 export * from './healthStatus';
 export * from './localWeather';
 export * from './weatherLocation';

@@ -10,7 +10,7 @@ import { Press, T } from '@/components/ui';
 const SECTIONS = [
   {
     title: 'Catatan minum dan profil tubuh',
-    body: 'Catatan hidrasi, berat badan, usia, jenis kelamin, dan preferensi aplikasi disimpan di perangkat ini dan dipisahkan berdasarkan akun yang masuk. Data tersebut tidak dikirim ke server Ohiya!. Menghapus catatan dari Profil menghapus catatan hidrasi; pengaturan tetap tersimpan.',
+    body: 'Isi catatan hidrasi, jumlah minum, berat badan, usia, jenis kelamin, dan preferensi aplikasi disimpan di perangkat ini dan dipisahkan berdasarkan akun yang masuk. Detail tersebut tidak dikirim ke server Ohiya!. Menghapus catatan dari Profil menghapus catatan hidrasi; pengaturan tetap tersimpan.',
   },
   {
     title: 'Akun dan proses masuk',
@@ -21,8 +21,12 @@ const SECTIONS = [
     body: 'Jika kamu memilih mengaktifkan cuaca, Ohiya! meminta lokasi saat aplikasi digunakan. Koordinat dibulatkan untuk perkiraan area sekitar 1 km dan dikirim ke layanan Ohiya! untuk mencari nama kota, cuaca, suhu, serta kelembapan. Permintaan diteruskan ke Open-Meteo dan OpenStreetMap. Ohiya! tidak menyimpan lokasi tersebut. Kamu dapat menolak izin lokasi; pencatatan minum tetap dapat digunakan.',
   },
   {
+    title: 'Program Duta dan status aktivitas',
+    body: 'Jika kamu mendaftar Duta dan menyetujui berbagi status aktivitas, server menyimpan ID akun, hubungan referral dua tingkat, periode langganan simulasi, dan hanya tanggal terakhir mencatat dalam zona waktu WIB. Tidak ada isi atau jumlah minum yang dikirim. Tanggal ini digunakan untuk menghitung persentase rekrutan dan jaringan yang mencatat dalam tujuh hari terakhir; pengguna lain hanya melihat jumlah dan persentase gabungan, bukan tanggal atau catatan pribadimu. QR dan komisi Duta saat ini hanya simulasi, bukan transaksi atau saldo yang dapat dicairkan.',
+  },
+  {
     title: 'Penyimpanan dan penghapusan',
-    body: 'Data hidrasi disimpan secara lokal, bukan melalui sinkronisasi cloud. Menghapus semua catatan menghapus riwayat hidrasi, sedangkan menghapus aplikasi juga dapat menghapus data lokal yang tersimpan di perangkat.',
+    body: 'Data hidrasi disimpan secara lokal, bukan melalui sinkronisasi cloud. Menghapus semua catatan menghapus riwayat hidrasi, sedangkan menghapus aplikasi juga dapat menghapus data lokal yang tersimpan di perangkat. Tindakan tersebut tidak menghapus hubungan referral, periode langganan simulasi, atau tanggal aktivitas Duta yang sudah tercatat di server.',
   },
 ] as const;
 

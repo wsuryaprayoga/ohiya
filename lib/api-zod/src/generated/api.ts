@@ -9,6 +9,84 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Authenticated two-level Duta dashboard, simulation only
+ */
+export const getDutaDashboardQueryMonthsDefault = 6;
+
+export const GetDutaDashboardQueryParams = zod.object({
+  "months": zod.union([zod.literal(3),zod.literal(6),zod.literal(12)]).default(getDutaDashboardQueryMonthsDefault)
+})
+
+export const GetDutaDashboardResponse = zod.object({
+  "membership": zod.object({
+  "referralCode": zod.string(),
+  "joinedAt": zod.string().nullable(),
+  "activeUntil": zod.string().nullable(),
+  "active": zod.boolean(),
+  "premiumActive": zod.boolean(),
+  "currentPeriod": zod.int(),
+  "simulation": zod.boolean(),
+  "monthlyFeeIdr": zod.int(),
+  "activitySharing": zod.boolean()
+}),
+  "recruits": zod.int(),
+  "network": zod.int(),
+  "activeRecruits": zod.int(),
+  "activeNetwork": zod.int(),
+  "activeRecruitsPercent": zod.number(),
+  "activeNetworkPercent": zod.number(),
+  "commissionIdr": zod.int(),
+  "recruitCommissionIdr": zod.int(),
+  "networkCommissionIdr": zod.int(),
+  "activityWindowDays": zod.int(),
+  "chart": zod.array(zod.object({
+  "month": zod.string(),
+  "recruits": zod.int(),
+  "network": zod.int()
+}))
+})
+
+
+/**
+ * @summary Activate one simulated monthly period, never a real payment
+ */
+export const simulateDutaSubscriptionBodyReferralCodeMax = 20;
+
+
+
+export const SimulateDutaSubscriptionBody = zod.object({
+  "referralCode": zod.string().max(simulateDutaSubscriptionBodyReferralCodeMax).optional(),
+  "consentActivity": zod.literal(true),
+  "simulationAcknowledged": zod.literal(true)
+})
+
+export const SimulateDutaSubscriptionResponse = zod.object({
+  "referralCode": zod.string(),
+  "joinedAt": zod.string().nullable(),
+  "activeUntil": zod.string().nullable(),
+  "active": zod.boolean(),
+  "premiumActive": zod.boolean(),
+  "currentPeriod": zod.int(),
+  "simulation": zod.boolean(),
+  "monthlyFeeIdr": zod.int(),
+  "activitySharing": zod.boolean()
+})
+
+
+/**
+ * @summary Store only the latest local hydration calendar date for consenting Duta accounts
+ */
+export const updateDutaActivityBodyLastLoggedDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const UpdateDutaActivityBody = zod.object({
+  "lastLoggedDate": zod.string().regex(updateDutaActivityBodyLastLoggedDateRegExp).nullable()
+})
+
+export const UpdateDutaActivityResponse = zod.void()
+
+
+/**
  * Coordinates are processed transiently, never persisted. No hydration or body-profile data is accepted.
  * @summary Current weather and city for an approximate foreground location
  */

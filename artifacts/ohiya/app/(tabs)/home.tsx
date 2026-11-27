@@ -37,7 +37,7 @@ export default function Home() {
   const { user } = useUser();
   const { status, entries, settings, updateSettings } = useHydration();
   const [sheet, setSheet] = useState<{ open: boolean; type: DrinkType }>({ open: false, type: 'water' });
-  const [info, setInfo] = useState<null | 'duta' | 'reminder'>(null);
+  const [info, setInfo] = useState<null | 'reminder'>(null);
   const toast = useToast();
 
   const today = startOfDay(Date.now());
@@ -125,7 +125,7 @@ export default function Home() {
           ))}
         </View>
 
-        <Press testID="duta-banner" accessibilityLabel="Jadi Duta Sekarang" haptics="light" scaleTo={0.98} onPress={() => setInfo('duta')} style={styles.banner}>
+        <Press testID="duta-banner" accessibilityLabel="Jadi Duta Sekarang" haptics="light" scaleTo={0.98} onPress={() => router.navigate('/duta')} style={styles.banner}>
           <Image
             source={require('@/assets/photos/duta-banner.png')}
             style={StyleSheet.absoluteFill}
@@ -144,12 +144,6 @@ export default function Home() {
         onSaved={(ok, msg) => toast.show(msg, ok ? 'ok' : 'err')}
       />
       <Toast msg={toast.msg} bottom={24} />
-      <Dialog
-        visible={info === 'duta'}
-        title="Program Duta Ohiya!"
-        message="Program Duta adalah komunitas untuk menyebarkan kebiasaan minum yang baik. Pendaftaran dan fitur penghasilan belum tersedia di aplikasi ini. Kami akan mengabarkannya di pembaruan berikutnya."
-        onConfirm={() => setInfo(null)}
-      />
       <Dialog
         visible={info === 'reminder'}
         title="Jadwal pengingat"
