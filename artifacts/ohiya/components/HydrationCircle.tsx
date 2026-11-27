@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
-import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Circle } from 'react-native-svg';
 import { palette } from '@/constants/colors';
 import { fmtLiters } from '@/lib/hydration';
 import { T } from './ui';
@@ -27,7 +28,7 @@ export function HydrationCircle({ consumedMl, targetMl }: { consumedMl: number; 
 
   return (
     <View style={styles.wrap} accessibilityLabel={`${pct} persen dari target harian`}>
-      <Svg width={SIZE} height={SIZE} style={StyleSheet.absoluteFill}>
+      <Svg width={SIZE} height={SIZE} pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ringLayer]}>
         <Circle cx={128} cy={128} r={R} stroke={palette.mist} strokeWidth={5} fill="none" />
         <AnimatedCircle
           cx={128}
@@ -43,15 +44,13 @@ export function HydrationCircle({ consumedMl, targetMl }: { consumedMl: number; 
         />
       </Svg>
       <Animated.View style={[styles.inner, innerStyle]}>
-        <Svg width={232} height={232} style={StyleSheet.absoluteFill}>
-          <Defs>
-            <LinearGradient id="g" x1="232" y1="0" x2="52.6" y2="201" gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor={palette.cyan} />
-              <Stop offset="1" stopColor={palette.cobalt} />
-            </LinearGradient>
-          </Defs>
-          <Circle cx={116} cy={116} r={116} fill="url(#g)" />
-        </Svg>
+        <LinearGradient
+          colors={[palette.cyan, palette.cobalt]}
+          start={{ x: 1, y: 0 }}
+          end={{ x: 0.23, y: 0.87 }}
+          pointerEvents="none"
+          style={styles.gradient}
+        />
         <T w="light" style={styles.small}>
           {fmtLiters(consumedMl)}
           <T w="light" style={styles.unit}>L</T>
@@ -68,8 +67,10 @@ export function HydrationCircle({ consumedMl, targetMl }: { consumedMl: number; 
 
 const styles = StyleSheet.create({
   wrap: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
-  inner: { width: 232, height: 232, alignItems: 'center', justifyContent: 'center' },
-  small: { color: palette.white, fontSize: 24 },
+  ringLayer: { zIndex: 0 },
+  inner: { width: 232, height: 232, alignItems: 'center', justifyContent: 'center', position: 'relative', zIndex: 1 },
+  gradient: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 116, zIndex: 0 },
+  small: { color: palette.white, fontSize: 24, position: 'relative', zIndex: 1 },
   unit: { color: palette.white, fontSize: 13 },
-  pct: { color: palette.white, fontSize: 64, lineHeight: 78 },
+  pct: { color: palette.white, fontSize: 64, lineHeight: 78, position: 'relative', zIndex: 1 },
 });

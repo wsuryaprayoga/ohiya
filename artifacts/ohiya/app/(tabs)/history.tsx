@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
@@ -192,11 +193,11 @@ export default function History() {
                         <T w="light" style={{ fontSize: 12, color: palette.gray }}>{drinkLabel(e.drinkType)}</T>
                       </View>
                       <T style={{ fontSize: 22, color: palette.navy }}>{e.amountMl}<T style={{ fontSize: 14 }}> ml</T></T>
-                      <Press testID={`edit-${e.id}`} onPress={() => setEditing(e)} style={styles.act}>
-                        <T w="medium" style={{ color: palette.blue, fontSize: 12 }}>Ubah</T>
+                      <Press testID={`edit-${e.id}`} accessibilityLabel="Ubah catatan" onPress={() => setEditing(e)} style={styles.act}>
+                        <Feather name="edit-2" size={16} color={palette.blue} />
                       </Press>
-                      <Press testID={`delete-${e.id}`} onPress={() => setDeleting(e)} style={[styles.act, { backgroundColor: palette.dangerSoft }]}>
-                        <T w="medium" style={{ color: palette.danger, fontSize: 12 }}>Hapus</T>
+                      <Press testID={`delete-${e.id}`} accessibilityLabel="Hapus catatan" onPress={() => setDeleting(e)} style={[styles.act, { backgroundColor: palette.dangerSoft }]}>
+                        <Feather name="trash-2" size={16} color={palette.danger} />
                       </Press>
                     </View>
                   </View>
@@ -261,6 +262,6 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: palette.line, marginHorizontal: 14 },
   entry: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
   entryIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: palette.mist, alignItems: 'center', justifyContent: 'center' },
-  act: { backgroundColor: palette.mist, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 6 },
+  act: { width: 38, height: 36, backgroundColor: palette.mist, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   empty: { alignItems: 'center', padding: 28, backgroundColor: palette.mist, borderRadius: 20 },
 });
