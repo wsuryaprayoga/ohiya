@@ -6,7 +6,7 @@ import { useLocalWeather } from '@/hooks/useLocalWeather';
 import { weatherCondition } from '@/lib/weather';
 import { Dialog, Press, T } from './ui';
 
-export function WeatherHeader({ name }: { name: string }) {
+export function WeatherHeader({ name, date }: { name: string; date: string }) {
   const weather = useLocalWeather();
   const [consent, setConsent] = useState(false);
   const data = weather.data;
@@ -23,6 +23,7 @@ export function WeatherHeader({ name }: { name: string }) {
           <T style={styles.cityText} numberOfLines={2}>{weather.loading ? 'Mencari…' : data?.city ?? (data ? 'Kota belum tersedia' : 'Lokasi')}</T>
         </Press>
       </View>
+      <T style={styles.date}>{date}</T>
       {weather.loading ? (
         <View style={styles.conditions}><ActivityIndicator size="small" color={palette.blue} /><T style={styles.description}>Mencari lokasi dan cuaca…</T></View>
       ) : data && condition ? (
@@ -64,6 +65,7 @@ const styles = StyleSheet.create({
   root: { marginTop: 18 },
   greeting: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   hello: { fontSize: 28, flex: 1, color: palette.navy },
+  date: { fontSize: 13, color: palette.gray, marginTop: 4, marginBottom: 4 },
   city: { flexDirection: 'row', alignItems: 'center', maxWidth: '40%', minHeight: 40, gap: 2 },
   cityText: { fontSize: 12, color: palette.gray, flexShrink: 1 },
   conditions: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 40 },

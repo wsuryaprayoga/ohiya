@@ -87,8 +87,7 @@ export default function Home() {
           </View>
         </View>
 
-        <WeatherHeader name={name} />
-        <T style={styles.date}>{fmtLongDate(Date.now())}</T>
+        <WeatherHeader name={name} date={fmtLongDate(Date.now())} />
 
         <View style={{ marginTop: 18 }}>
           <HydrationCircle consumedMl={consumed} targetMl={settings.dailyTargetMl} />
