@@ -192,7 +192,9 @@ export default function History() {
                         <T style={{ fontSize: 15, color: palette.gray }}>{fmtTime(e.timestamp)}</T>
                         <T w="light" style={{ fontSize: 12, color: palette.gray }}>{drinkLabel(e.drinkType)}</T>
                       </View>
-                      <T style={{ fontSize: 22, color: palette.navy }}>{e.amountMl}<T style={{ fontSize: 14 }}> ml</T></T>
+                      <View pointerEvents="none" style={styles.amountOverlay}>
+                        <T style={{ fontSize: 22, color: palette.navy }}>{e.amountMl}<T style={{ fontSize: 14 }}> ml</T></T>
+                      </View>
                       <Press testID={`edit-${e.id}`} accessibilityLabel="Ubah catatan" onPress={() => setEditing(e)} style={styles.act}>
                         <Feather name="edit-2" size={16} color={palette.blue} />
                       </Press>
@@ -260,7 +262,8 @@ const styles = StyleSheet.create({
   groupLabel: { fontSize: 13, color: palette.gray, marginBottom: 6 },
   listCard: { borderWidth: 1, borderColor: palette.line, borderRadius: 15 },
   divider: { height: 1, backgroundColor: palette.line, marginHorizontal: 14 },
-  entry: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
+  entry: { position: 'relative', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
+  amountOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   entryIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: palette.mist, alignItems: 'center', justifyContent: 'center' },
   act: { width: 38, height: 36, backgroundColor: palette.mist, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   empty: { alignItems: 'center', padding: 28, backgroundColor: palette.mist, borderRadius: 20 },
