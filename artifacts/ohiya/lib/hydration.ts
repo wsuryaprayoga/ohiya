@@ -8,11 +8,18 @@ export interface HydrationEntry {
 }
 
 export type ActivityLevel = 'ringan' | 'sedang' | 'aktif';
+export type Gender = 'laki-laki' | 'perempuan';
+export type WeightUnit = 'kg' | 'lbs';
+export type ExerciseFrequency = 'tidak-pernah' | 'jarang' | 'rutin';
 
 export interface Settings {
   displayName: string;
   dailyTargetMl: number;
   weightKg: number | null;
+  weightUnit: WeightUnit;
+  gender: Gender | null;
+  age: number | null;
+  exerciseFrequency: ExerciseFrequency | null;
   activity: ActivityLevel;
   weekStart: 1 | 0; // 1 = Senin, 0 = Minggu
   haptics: boolean;
@@ -35,6 +42,10 @@ export const DEFAULT_SETTINGS: Settings = {
   displayName: '',
   dailyTargetMl: 2500,
   weightKg: null,
+  weightUnit: 'kg',
+  gender: null,
+  age: null,
+  exerciseFrequency: null,
   activity: 'sedang',
   weekStart: 1,
   haptics: true,
@@ -181,6 +192,10 @@ export function sanitizeData(raw: unknown): UserData {
     settings: {
       ...DEFAULT_SETTINGS,
       ...s,
+      gender: s.gender === 'laki-laki' || s.gender === 'perempuan' ? s.gender : null,
+      age: Number.isInteger(s.age) && s.age! >= 5 && s.age! <= 70 ? s.age! : null,
+      weightUnit: s.weightUnit === 'lbs' ? 'lbs' : 'kg',
+      exerciseFrequency: ['tidak-pernah', 'jarang', 'rutin'].includes(s.exerciseFrequency ?? '') ? s.exerciseFrequency! : null,
       reminder: { ...DEFAULT_SETTINGS.reminder, ...(s.reminder ?? {}) },
     },
   };

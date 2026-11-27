@@ -7,11 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts, palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
 import {
-  ActivityLevel, bestStreak, daysTargetMet, fmtLiters, pad, Settings, suggestedTarget, TARGET_MAX, TARGET_MIN, TARGET_STEP,
+  bestStreak, daysTargetMet, fmtLiters, pad, Settings, suggestedTarget, TARGET_MAX, TARGET_MIN, TARGET_STEP,
 } from '@/lib/hydration';
 import {
   Dialog, GhostButton, Icon, ICONS, LoadingScreen, Press, PrimaryButton, Sheet, StorageBanner, T, Toast, useHaptic, useToast,
 } from '@/components/ui';
+import { BodyProfileSheet, bodySummary } from '@/components/BodyProfileSheet';
 
 type Info = { title: string; message: string } | null;
 type SheetKind = null | 'name' | 'body' | 'reminder';
@@ -65,8 +66,6 @@ export default function Profile() {
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [confirm, setConfirm] = useState<null | 'clear' | 'logout'>(null);
   const [nameDraft, setNameDraft] = useState('');
-  const [weightDraft, setWeightDraft] = useState('');
-  const [activityDraft, setActivityDraft] = useState<ActivityLevel>('sedang');
   const [reminderDraft, setReminderDraft] = useState<Settings['reminder']>(settings.reminder);
 
   const totalMl = useMemo(() => entries.reduce((s, e) => s + e.amountMl, 0), [entries]);
@@ -83,10 +82,7 @@ export default function Profile() {
     toast.show(ok ? msg : 'Gagal menyimpan pengaturan', ok ? 'ok' : 'err');
     return ok;
   };
-  const suggestion = suggestedTarget(settings.weightKg, settings.activity);
-  const weightNum = Number(weightDraft.replace(',', '.'));
-  const weightInvalid = weightDraft !== '' && (!Number.isFinite(weightNum) || weightNum < 25 || weightNum > 250);
-  const draftSuggestion = !weightInvalid && weightDraft ? suggestedTarget(weightNum, activityDraft) : null;
+  const suggestion = settings.age != null && settings.age < 18 ? null : suggestedTarget(settings.weightKg, settings.activity);
   const trimmedName = nameDraft.trim();
 
   const badges = [
@@ -171,7 +167,7 @@ export default function Profile() {
         <View style={styles.goal}>
           <View style={{ flexDirection: 'row' }}>
             <T w="medium" style={{ flex: 1, fontSize: 13, color: palette.ink }}>Target harian</T>
-            <Press testID="adjust-body" haptics="light" onPress={() => { setWeightDraft(settings.weightKg ? String(settings.weightKg) : ''); setActivityDraft(settings.activity); setSheet('body'); }}>
+            <Press testID="adjust-body" haptics="light" onPress={() => setSheet('body')}>
               <T w="medium" style={{ fontSize: 12, color: palette.blue }}>Sesuaikan</T>
             </Press>
           </View>
@@ -199,8 +195,8 @@ export default function Profile() {
           <Row
             testID="body-profile"
             label="Profil tubuh"
-            value={settings.weightKg ? `${settings.weightKg} kg - ${settings.activity}` : 'Belum diisi'}
-            onPress={() => { setWeightDraft(settings.weightKg ? String(settings.weightKg) : ''); setActivityDraft(settings.activity); setSheet('body'); }}
+            value={bodySummary(settings)}
+            onPress={() => setSheet('body')}
           />
           <Divider />
           <Row label="Pilihan minuman" right={<SoonTag />} onPress={() => setInfo({ title: 'Pilihan minuman', message: 'Menambah jenis minuman sendiri belum tersedia. Saat ini Ohiya! mendukung Air Putih, Kopi, Teh, Susu, dan Soda.' })} />
@@ -235,7 +231,7 @@ export default function Profile() {
         <T w="medium" style={styles.h2}>Privasi & data</T>
         <View style={[styles.goal, { gap: 6 }]}>
           <T style={{ fontSize: 13, color: palette.ink, lineHeight: 19 }}>
-            Catatan minum dan pengaturanmu disimpan hanya di perangkat ini, terpisah untuk setiap akun Google. Tidak ada data hidrasi yang dikirim ke server. Menghapus aplikasi juga menghapus catatan.
+            Catatan minum dan profil tubuh disimpan hanya di perangkat ini, terpisah untuk setiap akun Google. Tidak ada data hidrasi atau profil tubuh yang dikirim ke server. Jika cuaca diaktifkan, lokasi perkiraan dikirim untuk mencari kota dan cuaca, tanpa disimpan. Menghapus aplikasi juga menghapus catatan.
           </T>
         </View>
         <View style={[styles.card, { marginTop: 12 }]}>
@@ -263,33 +259,7 @@ export default function Profile() {
         />
       </Sheet>
 
-      <Sheet visible={sheet === 'body'} onClose={() => setSheet(null)} title="Profil tubuh">
-        <T style={styles.fieldLabel}>Berat badan (kg)</T>
-        <TextInput testID="weight-input" value={weightDraft} onChangeText={(v) => setWeightDraft(v.replace(/[^0-9.,]/g, '').slice(0, 5))} keyboardType="decimal-pad" placeholder="Contoh: 60" placeholderTextColor="#b5b5b5" style={[styles.input, weightInvalid && { borderColor: palette.danger }]} />
-        {weightInvalid ? <T style={[styles.hint, { color: palette.danger }]}>Masukkan 25 - 250 kg.</T> : null}
-        <T style={[styles.fieldLabel, { marginTop: 14 }]}>Tingkat aktivitas</T>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {(['ringan', 'sedang', 'aktif'] as ActivityLevel[]).map((a) => (
-            <Press key={a} haptics="select" onPress={() => setActivityDraft(a)} style={[styles.opt, activityDraft === a && styles.optOn]}>
-              <T w="medium" style={{ color: activityDraft === a ? palette.white : palette.navy, fontSize: 14, textTransform: 'capitalize' }}>{a}</T>
-            </Press>
-          ))}
-        </View>
-        <T style={[styles.hint, { marginTop: 12 }]}>
-          {draftSuggestion ? `Saran target: ${fmtLiters(draftSuggestion)} L / hari (perkiraan umum 33 ml per kg ditambah aktivitas, bukan saran medis).` : 'Isi berat badan untuk melihat saran target.'}
-        </T>
-        <PrimaryButton
-          label={draftSuggestion ? 'Simpan & pakai saran' : 'Simpan'}
-          disabled={weightInvalid}
-          onPress={async () => {
-            const w = weightDraft ? Math.round(weightNum * 10) / 10 : null;
-            const patch: Partial<Settings> = { weightKg: w, activity: activityDraft };
-            if (draftSuggestion) patch.dailyTargetMl = draftSuggestion;
-            if (await save(patch, 'Profil tubuh disimpan')) setSheet(null);
-          }}
-          style={{ marginTop: 16 }}
-        />
-      </Sheet>
+      <BodyProfileSheet visible={sheet === 'body'} settings={settings} onClose={() => setSheet(null)} onSave={(patch) => save(patch, 'Profil tubuh disimpan')} />
 
       <Sheet visible={sheet === 'reminder'} onClose={() => setSheet(null)} title="Jam pengingat">
         <View style={{ gap: 14 }}>
@@ -363,7 +333,5 @@ const styles = StyleSheet.create({
   fieldLabel: { fontSize: 13, color: palette.gray, marginBottom: 8 },
   input: { height: 52, borderWidth: 1, borderColor: '#adadad', borderRadius: 50, paddingHorizontal: 18, fontFamily: fonts.regular, fontSize: 16, color: palette.navy },
   hint: { fontSize: 12, color: palette.gray, marginTop: 6, lineHeight: 17 },
-  opt: { flex: 1, height: 44, borderRadius: 22, backgroundColor: palette.chip, alignItems: 'center', justifyContent: 'center' },
-  optOn: { backgroundColor: palette.blue },
   sheetRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

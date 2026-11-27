@@ -40,6 +40,8 @@ export function T({ w = 'regular', style, ...rest }: TextProps & { w?: Weight })
 }
 
 /* ---------- Press feedback ---------- */
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 export function Press({
   style,
   children,
@@ -56,8 +58,11 @@ export function Press({
   const scale = useRef(new Animated.Value(1)).current;
   const to = (v: number) => Animated.spring(scale, { toValue: v, useNativeDriver: Platform.OS !== 'web', speed: 40, bounciness: 6 }).start();
   return (
-    <Pressable
+    <AnimatedPressable
       {...rest}
+      accessibilityRole={rest.accessibilityRole ?? 'button'}
+      accessibilityState={{ ...rest.accessibilityState, disabled: !!rest.disabled }}
+      style={[style, { transform: [{ scale }] }, rest.disabled ? { opacity: 0.5 } : null]}
       onPressIn={() => to(scaleTo)}
       onPressOut={() => to(1)}
       onPress={(e) => {
@@ -65,8 +70,8 @@ export function Press({
         onPress?.(e);
       }}
     >
-      <Animated.View style={[style, { transform: [{ scale }] }, rest.disabled ? { opacity: 0.5 } : null]}>{children}</Animated.View>
-    </Pressable>
+      {children}
+    </AnimatedPressable>
   );
 }
 
@@ -98,7 +103,7 @@ export const ICONS = {
   next: require('@/assets/figma/history-imgVector4.svg'),
 };
 export function Icon({ src, size = 16, w, h }: { src: number; size?: number; w?: number; h?: number }) {
-  return <Image source={src} style={{ width: w ?? size, height: h ?? size }} contentFit="contain" />;
+  return <Image source={src} style={{ width: w ?? size, height: h ?? size, ...(src === ICONS.next ? { transform: [{ rotate: '180deg' }] } : {}) }} contentFit="contain" />;
 }
 
 /* ---------- Buttons ---------- */

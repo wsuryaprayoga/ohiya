@@ -20,6 +20,11 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { HydrationProvider } from '@/context/HydrationContext';
 import { T } from '@/components/ui';
 import { palette } from '@/constants/colors';
+import { setBaseUrl } from '@workspace/api-client-react';
+
+// Native bundles cannot resolve /api against the Metro server; use the shared
+// project domain, whose API path is routed to the API service on web and native.
+setBaseUrl(process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : null);
 
 SplashScreen.preventAutoHideAsync();
 

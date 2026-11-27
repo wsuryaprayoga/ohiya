@@ -12,7 +12,7 @@ import { ONBOARDED_KEY } from '@/lib/hydration';
 
 const SLIDES = [
   {
-    img: require('@/assets/photos/onboarding-1-imgChatGptImageNov212026011211Pm1.jpg'),
+    img: require('@/assets/photos/onboarding-1-male.jpg'),
     title: 'Catat Asupan Hidrasi Harianmu.',
     body: 'Mulai dari kebiasaan mencatat kebutuhan hidrasi tubuh.',
   },

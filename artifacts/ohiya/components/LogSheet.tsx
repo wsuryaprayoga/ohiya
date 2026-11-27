@@ -78,13 +78,13 @@ export function LogSheet({
         <T style={styles.label}>Takaran</T>
         <View style={styles.amountRow}>
           {PRESETS.map((p) => (
-            <Press key={p} haptics="select" onPress={() => setPreset(p)} style={[styles.amount, preset === p && styles.amountOn]}>
+            <Press key={p} testID={`amount-${p}`} accessibilityLabel={`${p} ml`} accessibilityState={{ selected: preset === p }} haptics="select" onPress={() => setPreset(p)} style={[styles.amount, preset === p && styles.amountOn]}>
               <T w="medium" style={[styles.amountText, preset === p && { color: palette.white }]}>{p}</T>
               <T style={[styles.amountUnit, preset === p && { color: palette.white }]}>ml</T>
             </Press>
           ))}
-          <Press haptics="select" onPress={() => setPreset('custom')} style={[styles.amount, preset === 'custom' && styles.amountOn]}>
-            <T w="medium" style={[styles.amountText, { fontSize: 16 }, preset === 'custom' && { color: palette.white }]}>Lainnya</T>
+          <Press testID="amount-custom" accessibilityState={{ selected: preset === 'custom' }} haptics="select" onPress={() => setPreset('custom')} style={[styles.amount, preset === 'custom' && styles.amountOn]}>
+            <T w="medium" numberOfLines={1} style={[styles.amountText, { fontSize: 13 }, preset === 'custom' && { color: palette.white }]}>Lainnya</T>
           </Press>
         </View>
         {preset === 'custom' ? (
@@ -134,9 +134,9 @@ const styles = StyleSheet.create({
   drinkBoxOn: { borderColor: palette.blue, backgroundColor: palette.mist },
   drinkLabel: { fontSize: 11, color: palette.gray },
   amountRow: { flexDirection: 'row', gap: 8 },
-  amount: { flex: 1, height: 64, borderRadius: 16, backgroundColor: palette.chip, alignItems: 'center', justifyContent: 'center' },
+  amount: { flex: 1, minWidth: 60, height: 64, borderRadius: 16, backgroundColor: palette.chip, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   amountOn: { backgroundColor: palette.blue },
-  amountText: { fontSize: 22, color: palette.navy },
+  amountText: { fontSize: 18, color: palette.navy },
   amountUnit: { fontSize: 12, color: palette.gray, marginTop: -2 },
   inputWrap: { marginTop: 12, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#adadad', borderRadius: 50, paddingHorizontal: 18, height: 52 },
   input: { flex: 1, fontFamily: fonts.regular, fontSize: 17, color: palette.navy, outlineStyle: 'none' } as object,

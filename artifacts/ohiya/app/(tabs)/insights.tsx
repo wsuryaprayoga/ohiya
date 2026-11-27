@@ -5,6 +5,7 @@ import { palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
 import { addDays, fmtDayMonth, fmtMl, fmtTime } from '@/lib/hydration';
 import { BUCKETS, weeklyInsight } from '@/lib/insights';
+import { formatDateRange, periodStart, shiftPeriod } from '@/lib/periods';
 import { DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, StorageBanner, T } from '@/components/ui';
 
 export default function Insights() {
@@ -18,10 +19,10 @@ export default function Insights() {
   const hasData = w.entries.length > 0;
   const pctTarget = Math.round((w.avgDaily / settings.dailyTargetMl) * 100);
   const delta = w.score != null && w.prevScore != null ? w.score - w.prevScore : null;
-  const isCurrent = w.to > Date.now();
+  const isCurrent = w.from >= periodStart(Date.now(), 'week', settings.weekStart);
   const shift = (n: number) => {
     haptic('select', settings.haptics);
-    setAnchor((a) => addDays(a, 7 * n));
+    setAnchor((a) => shiftPeriod(a, 'week', n, settings.weekStart));
   };
 
   return (
@@ -30,7 +31,7 @@ export default function Insights() {
         <StorageBanner />
         <View style={styles.nav}>
           <T w="medium" style={{ fontSize: 15, color: palette.navy, flex: 1 }}>
-            {fmtDayMonth(w.from)} - {fmtDayMonth(addDays(w.to, -1))} {new Date(w.from).getFullYear()}
+            {formatDateRange(w.from, addDays(w.to, -1))}
           </T>
           <Press testID="ins-prev" haptics={null} onPress={() => shift(-1)} style={styles.navBtn} accessibilityLabel="Minggu sebelumnya">
             <Icon src={ICONS.prev} w={13} h={14} />
@@ -204,7 +205,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: palette.white },
   content: { paddingHorizontal: 18, paddingBottom: 40 },
   nav: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
-  navBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: palette.mist, alignItems: 'center', justifyContent: 'center' },
+  navBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: palette.mist, alignItems: 'center', justifyContent: 'center' },
   scoreCard: { backgroundColor: palette.mist, borderRadius: 15, padding: 20, gap: 2 },
   deltaDot: { width: 15, height: 15, borderRadius: 8, backgroundColor: palette.success, alignItems: 'center', justifyContent: 'center' },
   row2: { flexDirection: 'row', gap: 8, marginTop: 10 },

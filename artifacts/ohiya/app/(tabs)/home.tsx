@@ -12,6 +12,7 @@ import {
 } from '@/lib/hydration';
 import { HydrationCircle } from '@/components/HydrationCircle';
 import { LogSheet } from '@/components/LogSheet';
+import { WeatherHeader } from '@/components/WeatherHeader';
 import { Dialog, DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, PrimaryButton, StorageBanner, T, Toast, useToast } from '@/components/ui';
 
 function relLabel(t: number) {
@@ -86,9 +87,7 @@ export default function Home() {
           </View>
         </View>
 
-        <T w="medium" style={styles.hello} numberOfLines={1}>
-          Halo, <T w="medium" style={[styles.hello, { color: palette.blueBright }]}>{name}!</T>
-        </T>
+        <WeatherHeader name={name} />
         <T style={styles.date}>{fmtLongDate(Date.now())}</T>
 
         <View style={{ marginTop: 18 }}>

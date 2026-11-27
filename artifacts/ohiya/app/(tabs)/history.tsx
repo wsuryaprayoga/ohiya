@@ -8,6 +8,7 @@ import {
   startOfDay, startOfMonth, startOfWeek, totalBetween,
 } from '@/lib/hydration';
 import { LogSheet } from '@/components/LogSheet';
+import { formatDateRange, periodStart, shiftPeriod } from '@/lib/periods';
 import { Dialog, DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, StorageBanner, T, Toast, useToast } from '@/components/ui';
 
 type Mode = 'day' | 'week' | 'month';
@@ -35,7 +36,7 @@ export default function History() {
     if (mode === 'week') {
       const from = startOfWeek(anchor, settings.weekStart);
       const end = addDays(from, 6);
-      return { from, to: addDays(from, 7), label: `${fmtDayMonth(from)} - ${fmtDayMonth(end)} ${new Date(end).getFullYear()}` };
+      return { from, to: addDays(from, 7), label: formatDateRange(from, end) };
     }
     const from = startOfMonth(anchor);
     const d = new Date(from);
@@ -69,11 +70,11 @@ export default function History() {
   const days = Math.round((range.to - range.from) / 86400000);
   const lineMl = mode === 'day' ? null : settings.dailyTargetMl;
   const max = Math.max(lineMl ?? 0, ...bars.map((b) => b.ml), mode === 'day' ? 1000 : 1);
-  const isFuture = range.to > Date.now();
+  const isFuture = range.from >= periodStart(Date.now(), mode, settings.weekStart);
 
   const shift = (n: number) => {
     haptic('select', settings.haptics);
-    setAnchor((a) => (mode === 'day' ? addDays(a, n) : mode === 'week' ? addDays(a, 7 * n) : addMonths(a, n)));
+    setAnchor((a) => shiftPeriod(a, mode, n, settings.weekStart));
   };
 
   const groups = useMemo(() => {
@@ -98,7 +99,7 @@ export default function History() {
 
         <View style={styles.seg}>
           {MODES.map((m) => (
-            <Press key={m.k} testID={`mode-${m.k}`} haptics="select" onPress={() => { setMode(m.k); setAnchor(Date.now()); }} style={[styles.segItem, mode === m.k && styles.segOn]}>
+            <Press key={m.k} testID={`mode-${m.k}`} accessibilityRole="tab" accessibilityState={{ selected: mode === m.k }} haptics="select" onPress={() => { setMode(m.k); setAnchor(Date.now()); }} style={[styles.segItem, mode === m.k && styles.segOn]}>
               <T w={mode === m.k ? 'medium' : 'regular'} style={{ fontSize: 14, color: mode === m.k ? palette.white : palette.gray }}>{m.label}</T>
             </Press>
           ))}
@@ -238,11 +239,11 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingBottom: 40 },
   h1: { fontSize: 28, color: palette.navy, marginBottom: 14 },
   h2: { fontSize: 18, color: palette.ink, marginTop: 22, marginBottom: 12 },
-  seg: { flexDirection: 'row', backgroundColor: palette.chip, borderRadius: 22, padding: 4 },
-  segItem: { flex: 1, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  seg: { flexDirection: 'row', gap: 7 },
+  segItem: { flex: 1, minHeight: 40, borderRadius: 10, backgroundColor: palette.chip, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: palette.blue },
   nav: { flexDirection: 'row', alignItems: 'center', marginTop: 16 },
-  navBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: palette.mist, alignItems: 'center', justifyContent: 'center' },
+  navBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: palette.mist, alignItems: 'center', justifyContent: 'center' },
   stats: { flexDirection: 'row', gap: 12, marginTop: 16 },
   stat: { flex: 1, backgroundColor: palette.mist, borderRadius: 15, padding: 14 },
   statLabel: { fontSize: 13, color: palette.gray },
