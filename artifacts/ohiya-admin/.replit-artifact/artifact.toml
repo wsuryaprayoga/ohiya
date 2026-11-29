@@ -1,0 +1,28 @@
+kind = "data-app"
+previewPath = "/ohiya-admin/"
+title = "Ohiya Admin"
+description = "Dashboard admin privat untuk analitik agregat Ohiya: akuisisi, aktivasi, retensi, kualitas aplikasi, dan program Duta. Data hidrasi mentah dan profil tubuh tidak pernah dikirim."
+version = "1.0.0"
+id = "artifacts/ohiya-admin"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/ohiya-admin/" ]
+localPort = 24469
+
+[services.development]
+run = "pnpm --filter @workspace/ohiya-admin run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/ohiya-admin", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/ohiya-admin/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24469"
+BASE_PATH = "/ohiya-admin/"

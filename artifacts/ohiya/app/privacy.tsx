@@ -25,8 +25,12 @@ const SECTIONS = [
     body: 'Jika kamu mendaftar Duta dan menyetujui berbagi status aktivitas, server menyimpan ID akun, hubungan referral dua tingkat, periode langganan simulasi, dan hanya tanggal terakhir mencatat dalam zona waktu WIB. Tidak ada isi atau jumlah minum yang dikirim. Tanggal ini digunakan untuk menghitung persentase rekrutan dan jaringan yang mencatat dalam tujuh hari terakhir; pengguna lain hanya melihat jumlah dan persentase gabungan, bukan tanggal atau catatan pribadimu. QR dan komisi Duta saat ini hanya simulasi, bukan transaksi atau saldo yang dapat dicairkan.',
   },
   {
+    title: 'Analitik opsional',
+    body: 'Analitik hanya aktif jika kamu mengizinkannya dan menyatakan berusia 18 tahun ke atas; usia tidak dikirim. Setelah itu, Ohiya! mengirim kategori jumlah catatan yang dibuat setelah izin, pencapaian target dari catatan tersebut, tanggal, platform, dan versi aplikasi. Isi ringkasan tidak memuat nama, email, jumlah mililiter, jenis minuman, detail waktu catatan, atau profil tubuh. ID akun pada sesi dipakai untuk memeriksa izin; event disimpan dengan ID acak, dan dashboard admin hanya menampilkan angka gabungan. Riwayat analitik dihapus otomatis setelah 180 hari. Mencabut izin akan menghentikan pengiriman dan menghapus data analitik yang terkait.',
+  },
+  {
     title: 'Penyimpanan dan penghapusan',
-    body: 'Data hidrasi disimpan secara lokal, bukan melalui sinkronisasi cloud. Menghapus semua catatan menghapus riwayat hidrasi, sedangkan menghapus aplikasi juga dapat menghapus data lokal yang tersimpan di perangkat. Tindakan tersebut tidak menghapus hubungan referral, periode langganan simulasi, atau tanggal aktivitas Duta yang sudah tercatat di server.',
+    body: 'Data hidrasi disimpan secara lokal, bukan melalui sinkronisasi cloud. Status persetujuan analitik disimpan pada ID akun agar Ohiya! dapat mencegah pengiriman sebelum izin dan memproses pencabutan; riwayat persetujuan disimpan hingga 365 hari. Menghapus semua catatan menghapus riwayat hidrasi, sedangkan menghapus aplikasi juga dapat menghapus data lokal yang tersimpan di perangkat. Tindakan tersebut tidak menghapus hubungan referral, periode langganan simulasi, atau tanggal aktivitas Duta yang sudah tercatat di server.',
   },
 ] as const;
 

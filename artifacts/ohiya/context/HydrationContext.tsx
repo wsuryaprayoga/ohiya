@@ -1,6 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@clerk/expo';
+import { useQueryClient } from '@tanstack/react-query';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+import {
+  getGetAnalyticsConsentQueryKey,
+  useGetAnalyticsConsent,
+  useRecordAnalyticsEvents,
+} from '@workspace/api-client-react';
+import { ANALYTICS_NOTICE_VERSION } from '@workspace/api-zod';
 import { DrinkType, HydrationEntry, makeId, sanitizeData, Settings, UserData } from '@/lib/hydration';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
@@ -23,8 +32,29 @@ const HydrationContext = createContext<Ctx | null>(null);
 const keyFor = (uid: string) => `ohiya:v1:user:${uid}`;
 const EMPTY = sanitizeData(null);
 
+function localDateKey(timestamp: number): string {
+  const date = new Date(timestamp);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function countBucket(count: number): 'zero' | 'one' | 'two_to_four' | 'five_or_more' {
+  if (count <= 0) return 'zero';
+  if (count === 1) return 'one';
+  if (count <= 4) return 'two_to_four';
+  return 'five_or_more';
+}
+
+function appPlatform(): 'ios' | 'android' | 'web' {
+  if (Platform.OS === 'ios' || Platform.OS === 'android') return Platform.OS;
+  return 'web';
+}
+
 export function HydrationProvider({ children }: { children: React.ReactNode }) {
   const { isLoaded, userId } = useAuth();
+  const queryClient = useQueryClient();
   const [data, setData] = useState<UserData>(EMPTY);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>('idle');
@@ -33,6 +63,87 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
   const dataRef = useRef<UserData>(EMPTY);
   const ownerRef = useRef<string | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const lastAnalyticsSnapshot = useRef<string | null>(null);
+  const analyticsConsentKey = [...getGetAnalyticsConsentQueryKey(), userId ?? 'signed-out'];
+  const analyticsConsent = useGetAnalyticsConsent({
+    query: {
+      enabled: Boolean(userId && isLoaded && status === 'ready' && loadedFor === userId),
+      queryKey: analyticsConsentKey,
+      staleTime: 5 * 60 * 1000,
+      refetchOnWindowFocus: false,
+    },
+  });
+  const { mutate: recordAnalyticsEvents } = useRecordAnalyticsEvents({
+    mutation: { retry: 2 },
+  });
+
+  useEffect(() => {
+    if (!isLoaded || !userId) return;
+    void queryClient.invalidateQueries({ queryKey: getGetAnalyticsConsentQueryKey() });
+  }, [isLoaded, userId, queryClient]);
+
+  useEffect(() => {
+    const consent = analyticsConsent.data;
+    if (!consent?.enabled) {
+      lastAnalyticsSnapshot.current = null;
+      return;
+    }
+    if (
+      !userId ||
+      status !== 'ready' ||
+      loadedFor !== userId ||
+      !consent.enabledAt ||
+      consent.noticeVersion !== ANALYTICS_NOTICE_VERSION ||
+      (data.settings.age != null && data.settings.age < 18)
+    ) return;
+
+    const now = Date.now();
+    const today = localDateKey(now);
+    const consentedAt = new Date(String(consent.enabledAt)).getTime();
+    const loggedAfterConsent = data.entries.filter(
+      (entry) => localDateKey(entry.timestamp) === today && entry.timestamp >= consentedAt,
+    );
+    const aggregateMl = loggedAfterConsent.reduce((sum, entry) => sum + entry.amountMl, 0);
+    const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+    const loggedCountBucket = countBucket(loggedAfterConsent.length);
+    const goalReached = loggedAfterConsent.length > 0 && aggregateMl >= data.settings.dailyTargetMl;
+    const snapshot = JSON.stringify([
+      userId,
+      today,
+      String(consent.enabledAt),
+      loggedCountBucket,
+      goalReached,
+      appVersion,
+      appPlatform(),
+    ]);
+    if (lastAnalyticsSnapshot.current === snapshot) return;
+    lastAnalyticsSnapshot.current = snapshot;
+
+    recordAnalyticsEvents({
+      data: {
+        events: [
+          { eventType: 'app_opened', eventDate: today, platform: appPlatform(), appVersion },
+          {
+            eventType: 'daily_hydration_summary',
+            eventDate: today,
+            platform: appPlatform(),
+            appVersion,
+            loggedCountBucket,
+            goalReached,
+          },
+        ],
+      },
+    });
+  }, [
+    analyticsConsent.data,
+    data.entries,
+    data.settings.age,
+    data.settings.dailyTargetMl,
+    loadedFor,
+    recordAnalyticsEvents,
+    status,
+    userId,
+  ]);
 
   useEffect(() => {
     // Account changed: drop everything from memory before loading the next user.

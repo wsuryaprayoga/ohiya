@@ -9,6 +9,242 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Get the signed-in user's analytics consent status
+ */
+export const GetAnalyticsConsentResponse = zod.object({
+  "enabled": zod.boolean(),
+  "enabledAt": zod.coerce.date().nullable(),
+  "noticeVersion": zod.string().nullable(),
+  "retentionDays": zod.literal(180)
+})
+
+
+/**
+ * @summary Grant optional analytics consent for an adult user
+ */
+export const GrantAnalyticsConsentBody = zod.object({
+  "noticeVersion": zod.enum(['v1-2026-11-29']),
+  "adultAttested": zod.literal(true)
+})
+
+export const GrantAnalyticsConsentResponse = zod.object({
+  "enabled": zod.boolean(),
+  "enabledAt": zod.coerce.date().nullable(),
+  "noticeVersion": zod.string().nullable(),
+  "retentionDays": zod.literal(180)
+})
+
+
+/**
+ * @summary Revoke analytics consent and erase linked analytics events
+ */
+export const RevokeAnalyticsConsentResponse = zod.void()
+
+
+/**
+ * Stores pseudonymous daily events only. Hydration is represented by a count bucket and target flag; raw volume, drink type, timestamps, body profile, and location are not accepted.
+ * @summary Record an allowlisted event batch only after consent
+ */
+export const recordAnalyticsEventsBodyEventsItemEventDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const recordAnalyticsEventsBodyEventsItemAppVersionMax = 32;
+
+export const recordAnalyticsEventsBodyEventsMax = 30;
+
+
+
+export const RecordAnalyticsEventsBody = zod.object({
+  "events": zod.array(zod.object({
+  "eventType": zod.enum(['app_opened', 'daily_hydration_summary']),
+  "eventDate": zod.string().regex(recordAnalyticsEventsBodyEventsItemEventDateRegExp),
+  "platform": zod.enum(['ios', 'android', 'web']),
+  "appVersion": zod.string().min(1).max(recordAnalyticsEventsBodyEventsItemAppVersionMax),
+  "loggedCountBucket": zod.enum(['zero', 'one', 'two_to_four', 'five_or_more']).optional(),
+  "goalReached": zod.boolean().optional()
+})).min(1).max(recordAnalyticsEventsBodyEventsMax)
+})
+
+export const recordAnalyticsEventsResponseStoredMin = 0;
+export const recordAnalyticsEventsResponseStoredMax = 30;
+
+
+
+export const RecordAnalyticsEventsResponse = zod.object({
+  "accepted": zod.literal(true),
+  "stored": zod.int().min(recordAnalyticsEventsResponseStoredMin).max(recordAnalyticsEventsResponseStoredMax)
+})
+
+
+/**
+ * @summary Check whether the signed-in user is an authorized Ohiya admin
+ */
+export const GetAdminAccessResponse = zod.object({
+  "authorized": zod.boolean(),
+  "configured": zod.boolean()
+})
+
+
+/**
+ * @summary Get privacy-safe analytics overview metrics
+ */
+export const getAdminAnalyticsOverviewQueryFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getAdminAnalyticsOverviewQueryToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetAdminAnalyticsOverviewQueryParams = zod.object({
+  "from": zod.coerce.string().regex(getAdminAnalyticsOverviewQueryFromRegExp),
+  "to": zod.coerce.string().regex(getAdminAnalyticsOverviewQueryToRegExp)
+})
+
+export const getAdminAnalyticsOverviewResponseFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getAdminAnalyticsOverviewResponseToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetAdminAnalyticsOverviewResponse = zod.object({
+  "from": zod.string().regex(getAdminAnalyticsOverviewResponseFromRegExp),
+  "to": zod.string().regex(getAdminAnalyticsOverviewResponseToRegExp),
+  "consentedUsers": zod.int(),
+  "newConsents": zod.int(),
+  "activeUsers": zod.int(),
+  "activatedUsers": zod.int(),
+  "activationEligibleUsers": zod.int(),
+  "activationRatePercent": zod.number(),
+  "retainedDay7Percent": zod.number(),
+  "retentionDay7EligibleUsers": zod.int(),
+  "dutaMembers": zod.int(),
+  "recruits": zod.int(),
+  "network": zod.int(),
+  "simulatedActiveSubscriptions": zod.int(),
+  "simulatedCommissionIdr": zod.int(),
+  "simulationOnly": zod.literal(true),
+  "retentionDays": zod.literal(180)
+})
+
+
+/**
+ * @summary Get daily aggregate activity and goal trends
+ */
+export const getAdminAnalyticsActivityQueryFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getAdminAnalyticsActivityQueryToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetAdminAnalyticsActivityQueryParams = zod.object({
+  "from": zod.coerce.string().regex(getAdminAnalyticsActivityQueryFromRegExp),
+  "to": zod.coerce.string().regex(getAdminAnalyticsActivityQueryToRegExp)
+})
+
+export const getAdminAnalyticsActivityResponseDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetAdminAnalyticsActivityResponseItem = zod.object({
+  "date": zod.string().regex(getAdminAnalyticsActivityResponseDateRegExp),
+  "activeUsers": zod.int(),
+  "hydrationUsers": zod.int(),
+  "goalReachedPercent": zod.number()
+})
+export const GetAdminAnalyticsActivityResponse = zod.array(GetAdminAnalyticsActivityResponseItem)
+
+
+/**
+ * @summary Get consent-month activation and retention cohorts
+ */
+export const getAdminAnalyticsCohortsQueryFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getAdminAnalyticsCohortsQueryToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetAdminAnalyticsCohortsQueryParams = zod.object({
+  "from": zod.coerce.string().regex(getAdminAnalyticsCohortsQueryFromRegExp),
+  "to": zod.coerce.string().regex(getAdminAnalyticsCohortsQueryToRegExp)
+})
+
+export const getAdminAnalyticsCohortsResponseCohortMonthRegExp = new RegExp('^\\d{4}-\\d{2}$');
+
+
+export const GetAdminAnalyticsCohortsResponseItem = zod.object({
+  "cohortMonth": zod.string().regex(getAdminAnalyticsCohortsResponseCohortMonthRegExp),
+  "consentedUsers": zod.int(),
+  "activatedWithin7Days": zod.int(),
+  "activationEligibleUsers": zod.int(),
+  "retainedDay7Users": zod.int(),
+  "retainedDay30Users": zod.int(),
+  "day7EligibleUsers": zod.int(),
+  "day30EligibleUsers": zod.int()
+})
+export const GetAdminAnalyticsCohortsResponse = zod.array(GetAdminAnalyticsCohortsResponseItem)
+
+
+/**
+ * @summary Get aggregate platform and app-version breakdowns
+ */
+export const getAdminAnalyticsPlatformsQueryFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getAdminAnalyticsPlatformsQueryToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetAdminAnalyticsPlatformsQueryParams = zod.object({
+  "from": zod.coerce.string().regex(getAdminAnalyticsPlatformsQueryFromRegExp),
+  "to": zod.coerce.string().regex(getAdminAnalyticsPlatformsQueryToRegExp)
+})
+
+export const GetAdminAnalyticsPlatformsResponseItem = zod.object({
+  "platform": zod.enum(['ios', 'android', 'web']),
+  "appVersion": zod.string(),
+  "activeUsers": zod.int(),
+  "hydrationDays": zod.int()
+})
+export const GetAdminAnalyticsPlatformsResponse = zod.array(GetAdminAnalyticsPlatformsResponseItem)
+
+
+/**
+ * @summary Get aggregate Duta referrals and simulated commission trends
+ */
+export const getAdminDutaAnalyticsQueryFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getAdminDutaAnalyticsQueryToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetAdminDutaAnalyticsQueryParams = zod.object({
+  "from": zod.coerce.string().regex(getAdminDutaAnalyticsQueryFromRegExp),
+  "to": zod.coerce.string().regex(getAdminDutaAnalyticsQueryToRegExp)
+})
+
+export const getAdminDutaAnalyticsResponseMonthlyItemMonthRegExp = new RegExp('^\\d{4}-\\d{2}$');
+
+
+export const GetAdminDutaAnalyticsResponse = zod.object({
+  "simulationOnly": zod.literal(true),
+  "dutaMembers": zod.int(),
+  "recruits": zod.int(),
+  "network": zod.int(),
+  "activeSubscriptions": zod.int(),
+  "simulatedCommissionIdr": zod.int(),
+  "monthly": zod.array(zod.object({
+  "month": zod.string().regex(getAdminDutaAnalyticsResponseMonthlyItemMonthRegExp),
+  "recruits": zod.int(),
+  "network": zod.int(),
+  "simulatedPeriods": zod.int(),
+  "directCommissionIdr": zod.int(),
+  "networkCommissionIdr": zod.int()
+}))
+})
+
+
+/**
+ * @summary Audit a requested aggregate CSV export
+ */
+export const logAdminAnalyticsExportBodyFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const logAdminAnalyticsExportBodyToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const LogAdminAnalyticsExportBody = zod.object({
+  "dataset": zod.enum(['activity', 'cohorts', 'platforms', 'duta']),
+  "from": zod.string().regex(logAdminAnalyticsExportBodyFromRegExp),
+  "to": zod.string().regex(logAdminAnalyticsExportBodyToRegExp)
+})
+
+export const LogAdminAnalyticsExportResponse = zod.object({
+  "accepted": zod.literal(true)
+})
+
+
+/**
  * @summary Authenticated two-level Duta dashboard, simulation only
  */
 export const getDutaDashboardQueryMonthsDefault = 6;

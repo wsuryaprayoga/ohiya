@@ -25,10 +25,27 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminAccess,
+  AdminAnalyticsCohort,
+  AdminAnalyticsExportAudit,
+  AdminAnalyticsExportResult,
+  AdminAnalyticsOverview,
+  AdminDailyActivity,
+  AdminDutaAnalytics,
+  AdminPlatformBreakdown,
+  AnalyticsConsent,
+  AnalyticsConsentGrant,
+  AnalyticsEventBatch,
+  AnalyticsEventBatchResult,
   DutaActivity,
   DutaDashboard,
   DutaEnrollment,
   DutaMembership,
+  GetAdminAnalyticsActivityParams,
+  GetAdminAnalyticsCohortsParams,
+  GetAdminAnalyticsOverviewParams,
+  GetAdminAnalyticsPlatformsParams,
+  GetAdminDutaAnalyticsParams,
   GetDutaDashboardParams,
   HealthStatus,
   LocalWeather,
@@ -61,6 +78,1087 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetAnalyticsConsentUrl = () => {
+
+
+
+
+  return `/api/analytics/consent`
+}
+
+/**
+ * @summary Get the signed-in user's analytics consent status
+ */
+export const getAnalyticsConsent = async ( options?: Parameters<typeof customFetch>[1]): Promise<AnalyticsConsent> => {
+
+  return customFetch<AnalyticsConsent>(getGetAnalyticsConsentUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAnalyticsConsentQueryKey = () => {
+    return [
+    `/api/analytics/consent`
+    ] as const;
+    }
+
+
+export const getGetAnalyticsConsentQueryOptions = <TData = Awaited<ReturnType<typeof getAnalyticsConsent>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsConsent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnalyticsConsentQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnalyticsConsent>>> = ({ signal }) => getAnalyticsConsent({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsConsent>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnalyticsConsentQueryResult = NonNullable<Awaited<ReturnType<typeof getAnalyticsConsent>>>
+export type GetAnalyticsConsentQueryError = ErrorType<void>
+
+
+export function useGetAnalyticsConsent<TData = Awaited<ReturnType<typeof getAnalyticsConsent>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsConsent>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsConsent>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsConsent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsConsent<TData = Awaited<ReturnType<typeof getAnalyticsConsent>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsConsent>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsConsent>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsConsent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsConsent<TData = Awaited<ReturnType<typeof getAnalyticsConsent>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsConsent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get the signed-in user's analytics consent status
+ */
+
+export function useGetAnalyticsConsent<TData = Awaited<ReturnType<typeof getAnalyticsConsent>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsConsent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnalyticsConsentQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGrantAnalyticsConsentUrl = () => {
+
+
+
+
+  return `/api/analytics/consent`
+}
+
+/**
+ * @summary Grant optional analytics consent for an adult user
+ */
+export const grantAnalyticsConsent = async (analyticsConsentGrant: AnalyticsConsentGrant, options?: Parameters<typeof customFetch>[1]): Promise<AnalyticsConsent> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AnalyticsConsent>(getGrantAnalyticsConsentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(analyticsConsentGrant)
+  }
+);}
+
+
+
+
+
+export const getGrantAnalyticsConsentMutationKey = () => ['grantAnalyticsConsent'] as const;
+
+export const getGrantAnalyticsConsentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantAnalyticsConsent>>, TError,GrantAnalyticsConsentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof grantAnalyticsConsent>>, TError,GrantAnalyticsConsentMutationVariables, TContext> => {
+
+const mutationKey = getGrantAnalyticsConsentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof grantAnalyticsConsent>>, GrantAnalyticsConsentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  grantAnalyticsConsent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GrantAnalyticsConsentMutationResult = NonNullable<Awaited<ReturnType<typeof grantAnalyticsConsent>>>
+    export type GrantAnalyticsConsentMutationBody = BodyType<AnalyticsConsentGrant>
+    export type GrantAnalyticsConsentMutationError = ErrorType<void>
+    export type GrantAnalyticsConsentMutationVariables = {data: BodyType<AnalyticsConsentGrant>}
+
+    /**
+ * @summary Grant optional analytics consent for an adult user
+ */
+export const useGrantAnalyticsConsent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantAnalyticsConsent>>, TError,GrantAnalyticsConsentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof grantAnalyticsConsent>>,
+        TError,
+        GrantAnalyticsConsentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGrantAnalyticsConsentMutationOptions(options), queryClient);
+    }
+
+export const getRevokeAnalyticsConsentUrl = () => {
+
+
+
+
+  return `/api/analytics/consent`
+}
+
+/**
+ * @summary Revoke analytics consent and erase linked analytics events
+ */
+export const revokeAnalyticsConsent = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRevokeAnalyticsConsentUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevokeAnalyticsConsentMutationKey = () => ['revokeAnalyticsConsent'] as const;
+
+export const getRevokeAnalyticsConsentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeAnalyticsConsent>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeAnalyticsConsent>>, TError,void, TContext> => {
+
+const mutationKey = getRevokeAnalyticsConsentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeAnalyticsConsent>>, void> = () => {
+
+
+          return  revokeAnalyticsConsent(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeAnalyticsConsentMutationResult = NonNullable<Awaited<ReturnType<typeof revokeAnalyticsConsent>>>
+
+    export type RevokeAnalyticsConsentMutationError = ErrorType<void>
+
+
+    /**
+ * @summary Revoke analytics consent and erase linked analytics events
+ */
+export const useRevokeAnalyticsConsent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeAnalyticsConsent>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeAnalyticsConsent>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRevokeAnalyticsConsentMutationOptions(options), queryClient);
+    }
+
+export const getRecordAnalyticsEventsUrl = () => {
+
+
+
+
+  return `/api/analytics/events`
+}
+
+/**
+ * Stores pseudonymous daily events only. Hydration is represented by a count bucket and target flag; raw volume, drink type, timestamps, body profile, and location are not accepted.
+ * @summary Record an allowlisted event batch only after consent
+ */
+export const recordAnalyticsEvents = async (analyticsEventBatch: AnalyticsEventBatch, options?: Parameters<typeof customFetch>[1]): Promise<AnalyticsEventBatchResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AnalyticsEventBatchResult>(getRecordAnalyticsEventsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(analyticsEventBatch)
+  }
+);}
+
+
+
+
+
+export const getRecordAnalyticsEventsMutationKey = () => ['recordAnalyticsEvents'] as const;
+
+export const getRecordAnalyticsEventsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordAnalyticsEvents>>, TError,RecordAnalyticsEventsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordAnalyticsEvents>>, TError,RecordAnalyticsEventsMutationVariables, TContext> => {
+
+const mutationKey = getRecordAnalyticsEventsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordAnalyticsEvents>>, RecordAnalyticsEventsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  recordAnalyticsEvents(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordAnalyticsEventsMutationResult = NonNullable<Awaited<ReturnType<typeof recordAnalyticsEvents>>>
+    export type RecordAnalyticsEventsMutationBody = BodyType<AnalyticsEventBatch>
+    export type RecordAnalyticsEventsMutationError = ErrorType<void>
+    export type RecordAnalyticsEventsMutationVariables = {data: BodyType<AnalyticsEventBatch>}
+
+    /**
+ * @summary Record an allowlisted event batch only after consent
+ */
+export const useRecordAnalyticsEvents = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordAnalyticsEvents>>, TError,RecordAnalyticsEventsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordAnalyticsEvents>>,
+        TError,
+        RecordAnalyticsEventsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordAnalyticsEventsMutationOptions(options), queryClient);
+    }
+
+export const getGetAdminAccessUrl = () => {
+
+
+
+
+  return `/api/admin/access`
+}
+
+/**
+ * @summary Check whether the signed-in user is an authorized Ohiya admin
+ */
+export const getAdminAccess = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminAccess> => {
+
+  return customFetch<AdminAccess>(getGetAdminAccessUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminAccessQueryKey = () => {
+    return [
+    `/api/admin/access`
+    ] as const;
+    }
+
+
+export const getGetAdminAccessQueryOptions = <TData = Awaited<ReturnType<typeof getAdminAccess>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAccess>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminAccessQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminAccess>>> = ({ signal }) => getAdminAccess({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminAccess>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminAccessQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminAccess>>>
+export type GetAdminAccessQueryError = ErrorType<void>
+
+
+export function useGetAdminAccess<TData = Awaited<ReturnType<typeof getAdminAccess>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAccess>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminAccess>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminAccess<TData = Awaited<ReturnType<typeof getAdminAccess>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAccess>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminAccess>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminAccess<TData = Awaited<ReturnType<typeof getAdminAccess>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAccess>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Check whether the signed-in user is an authorized Ohiya admin
+ */
+
+export function useGetAdminAccess<TData = Awaited<ReturnType<typeof getAdminAccess>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAccess>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminAccessQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminAnalyticsOverviewUrl = (params: GetAdminAnalyticsOverviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/analytics/overview?${stringifiedParams}` : `/api/admin/analytics/overview`
+}
+
+/**
+ * @summary Get privacy-safe analytics overview metrics
+ */
+export const getAdminAnalyticsOverview = async (params: GetAdminAnalyticsOverviewParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminAnalyticsOverview> => {
+
+  return customFetch<AdminAnalyticsOverview>(getGetAdminAnalyticsOverviewUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminAnalyticsOverviewQueryKey = (params?: GetAdminAnalyticsOverviewParams,) => {
+    return [
+    `/api/admin/analytics/overview`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAdminAnalyticsOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getAdminAnalyticsOverview>>, TError = ErrorType<void>>(params: GetAdminAnalyticsOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminAnalyticsOverviewQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminAnalyticsOverview>>> = ({ signal }) => getAdminAnalyticsOverview(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsOverview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminAnalyticsOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminAnalyticsOverview>>>
+export type GetAdminAnalyticsOverviewQueryError = ErrorType<void>
+
+
+export function useGetAdminAnalyticsOverview<TData = Awaited<ReturnType<typeof getAdminAnalyticsOverview>>, TError = ErrorType<void>>(
+ params: GetAdminAnalyticsOverviewParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsOverview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminAnalyticsOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminAnalyticsOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminAnalyticsOverview<TData = Awaited<ReturnType<typeof getAdminAnalyticsOverview>>, TError = ErrorType<void>>(
+ params: GetAdminAnalyticsOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsOverview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminAnalyticsOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminAnalyticsOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminAnalyticsOverview<TData = Awaited<ReturnType<typeof getAdminAnalyticsOverview>>, TError = ErrorType<void>>(
+ params: GetAdminAnalyticsOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get privacy-safe analytics overview metrics
+ */
+
+export function useGetAdminAnalyticsOverview<TData = Awaited<ReturnType<typeof getAdminAnalyticsOverview>>, TError = ErrorType<void>>(
+ params: GetAdminAnalyticsOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminAnalyticsOverviewQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminAnalyticsActivityUrl = (params: GetAdminAnalyticsActivityParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/analytics/activity?${stringifiedParams}` : `/api/admin/analytics/activity`
+}
+
+/**
+ * @summary Get daily aggregate activity and goal trends
+ */
+export const getAdminAnalyticsActivity = async (params: GetAdminAnalyticsActivityParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminDailyActivity[]> => {
+
+  return customFetch<AdminDailyActivity[]>(getGetAdminAnalyticsActivityUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminAnalyticsActivityQueryKey = (params?: GetAdminAnalyticsActivityParams,) => {
+    return [
+    `/api/admin/analytics/activity`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAdminAnalyticsActivityQueryOptions = <TData = Awaited<ReturnType<typeof getAdminAnalyticsActivity>>, TError = ErrorType<void>>(params: GetAdminAnalyticsActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsActivity>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminAnalyticsActivityQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminAnalyticsActivity>>> = ({ signal }) => getAdminAnalyticsActivity(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsActivity>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminAnalyticsActivityQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminAnalyticsActivity>>>
+export type GetAdminAnalyticsActivityQueryError = ErrorType<void>
+
+
+export function useGetAdminAnalyticsActivity<TData = Awaited<ReturnType<typeof getAdminAnalyticsActivity>>, TError = ErrorType<void>>(
+ params: GetAdminAnalyticsActivityParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsActivity>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminAnalyticsActivity>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminAnalyticsActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminAnalyticsActivity<TData = Awaited<ReturnType<typeof getAdminAnalyticsActivity>>, TError = ErrorType<void>>(
+ params: GetAdminAnalyticsActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsActivity>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminAnalyticsActivity>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminAnalyticsActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminAnalyticsActivity<TData = Awaited<ReturnType<typeof getAdminAnalyticsActivity>>, TError = ErrorType<void>>(
+ params: GetAdminAnalyticsActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsActivity>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get daily aggregate activity and goal trends
+ */
+
+export function useGetAdminAnalyticsActivity<TData = Awaited<ReturnType<typeof getAdminAnalyticsActivity>>, TError = ErrorType<void>>(
+ params: GetAdminAnalyticsActivityParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsActivity>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminAnalyticsActivityQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminAnalyticsCohortsUrl = (params: GetAdminAnalyticsCohortsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/analytics/cohorts?${stringifiedParams}` : `/api/admin/analytics/cohorts`
+}
+
+/**
+ * @summary Get consent-month activation and retention cohorts
+ */
+export const getAdminAnalyticsCohorts = async (params: GetAdminAnalyticsCohortsParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminAnalyticsCohort[]> => {
+
+  return customFetch<AdminAnalyticsCohort[]>(getGetAdminAnalyticsCohortsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminAnalyticsCohortsQueryKey = (params?: GetAdminAnalyticsCohortsParams,) => {
+    return [
+    `/api/admin/analytics/cohorts`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAdminAnalyticsCohortsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>, TError = ErrorType<void>>(params: GetAdminAnalyticsCohortsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminAnalyticsCohortsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>> = ({ signal }) => getAdminAnalyticsCohorts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminAnalyticsCohortsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>>
+export type GetAdminAnalyticsCohortsQueryError = ErrorType<void>
+
+
+export function useGetAdminAnalyticsCohorts<TData = Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>, TError = ErrorType<void>>(
+ params: GetAdminAnalyticsCohortsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminAnalyticsCohorts<TData = Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>, TError = ErrorType<void>>(
+ params: GetAdminAnalyticsCohortsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminAnalyticsCohorts<TData = Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>, TError = ErrorType<void>>(
+ params: GetAdminAnalyticsCohortsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get consent-month activation and retention cohorts
+ */
+
+export function useGetAdminAnalyticsCohorts<TData = Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>, TError = ErrorType<void>>(
+ params: GetAdminAnalyticsCohortsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsCohorts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminAnalyticsCohortsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminAnalyticsPlatformsUrl = (params: GetAdminAnalyticsPlatformsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/analytics/platforms?${stringifiedParams}` : `/api/admin/analytics/platforms`
+}
+
+/**
+ * @summary Get aggregate platform and app-version breakdowns
+ */
+export const getAdminAnalyticsPlatforms = async (params: GetAdminAnalyticsPlatformsParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminPlatformBreakdown[]> => {
+
+  return customFetch<AdminPlatformBreakdown[]>(getGetAdminAnalyticsPlatformsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminAnalyticsPlatformsQueryKey = (params?: GetAdminAnalyticsPlatformsParams,) => {
+    return [
+    `/api/admin/analytics/platforms`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAdminAnalyticsPlatformsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>, TError = ErrorType<void>>(params: GetAdminAnalyticsPlatformsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminAnalyticsPlatformsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>> = ({ signal }) => getAdminAnalyticsPlatforms(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminAnalyticsPlatformsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>>
+export type GetAdminAnalyticsPlatformsQueryError = ErrorType<void>
+
+
+export function useGetAdminAnalyticsPlatforms<TData = Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>, TError = ErrorType<void>>(
+ params: GetAdminAnalyticsPlatformsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminAnalyticsPlatforms<TData = Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>, TError = ErrorType<void>>(
+ params: GetAdminAnalyticsPlatformsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminAnalyticsPlatforms<TData = Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>, TError = ErrorType<void>>(
+ params: GetAdminAnalyticsPlatformsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get aggregate platform and app-version breakdowns
+ */
+
+export function useGetAdminAnalyticsPlatforms<TData = Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>, TError = ErrorType<void>>(
+ params: GetAdminAnalyticsPlatformsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAnalyticsPlatforms>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminAnalyticsPlatformsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminDutaAnalyticsUrl = (params: GetAdminDutaAnalyticsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/analytics/duta?${stringifiedParams}` : `/api/admin/analytics/duta`
+}
+
+/**
+ * @summary Get aggregate Duta referrals and simulated commission trends
+ */
+export const getAdminDutaAnalytics = async (params: GetAdminDutaAnalyticsParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminDutaAnalytics> => {
+
+  return customFetch<AdminDutaAnalytics>(getGetAdminDutaAnalyticsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminDutaAnalyticsQueryKey = (params?: GetAdminDutaAnalyticsParams,) => {
+    return [
+    `/api/admin/analytics/duta`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAdminDutaAnalyticsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminDutaAnalytics>>, TError = ErrorType<void>>(params: GetAdminDutaAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminDutaAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminDutaAnalyticsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminDutaAnalytics>>> = ({ signal }) => getAdminDutaAnalytics(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminDutaAnalytics>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminDutaAnalyticsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminDutaAnalytics>>>
+export type GetAdminDutaAnalyticsQueryError = ErrorType<void>
+
+
+export function useGetAdminDutaAnalytics<TData = Awaited<ReturnType<typeof getAdminDutaAnalytics>>, TError = ErrorType<void>>(
+ params: GetAdminDutaAnalyticsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminDutaAnalytics>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminDutaAnalytics>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminDutaAnalytics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminDutaAnalytics<TData = Awaited<ReturnType<typeof getAdminDutaAnalytics>>, TError = ErrorType<void>>(
+ params: GetAdminDutaAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminDutaAnalytics>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminDutaAnalytics>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminDutaAnalytics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminDutaAnalytics<TData = Awaited<ReturnType<typeof getAdminDutaAnalytics>>, TError = ErrorType<void>>(
+ params: GetAdminDutaAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminDutaAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get aggregate Duta referrals and simulated commission trends
+ */
+
+export function useGetAdminDutaAnalytics<TData = Awaited<ReturnType<typeof getAdminDutaAnalytics>>, TError = ErrorType<void>>(
+ params: GetAdminDutaAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminDutaAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminDutaAnalyticsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getLogAdminAnalyticsExportUrl = () => {
+
+
+
+
+  return `/api/admin/analytics/exports`
+}
+
+/**
+ * @summary Audit a requested aggregate CSV export
+ */
+export const logAdminAnalyticsExport = async (adminAnalyticsExportAudit: AdminAnalyticsExportAudit, options?: Parameters<typeof customFetch>[1]): Promise<AdminAnalyticsExportResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminAnalyticsExportResult>(getLogAdminAnalyticsExportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminAnalyticsExportAudit)
+  }
+);}
+
+
+
+
+
+export const getLogAdminAnalyticsExportMutationKey = () => ['logAdminAnalyticsExport'] as const;
+
+export const getLogAdminAnalyticsExportMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logAdminAnalyticsExport>>, TError,LogAdminAnalyticsExportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof logAdminAnalyticsExport>>, TError,LogAdminAnalyticsExportMutationVariables, TContext> => {
+
+const mutationKey = getLogAdminAnalyticsExportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof logAdminAnalyticsExport>>, LogAdminAnalyticsExportMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  logAdminAnalyticsExport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LogAdminAnalyticsExportMutationResult = NonNullable<Awaited<ReturnType<typeof logAdminAnalyticsExport>>>
+    export type LogAdminAnalyticsExportMutationBody = BodyType<AdminAnalyticsExportAudit>
+    export type LogAdminAnalyticsExportMutationError = ErrorType<void>
+    export type LogAdminAnalyticsExportMutationVariables = {data: BodyType<AdminAnalyticsExportAudit>}
+
+    /**
+ * @summary Audit a requested aggregate CSV export
+ */
+export const useLogAdminAnalyticsExport = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logAdminAnalyticsExport>>, TError,LogAdminAnalyticsExportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof logAdminAnalyticsExport>>,
+        TError,
+        LogAdminAnalyticsExportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLogAdminAnalyticsExportMutationOptions(options), queryClient);
+    }
 
 export const getGetDutaDashboardUrl = (params?: GetDutaDashboardParams,) => {
   const normalizedParams = new URLSearchParams();

@@ -10,7 +10,229 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: analytics
+    description: Consent-gated, pseudonymous product analytics
+  - name: admin
+    description: Aggregate-only Ohiya administrator analytics
 paths:
+  /analytics/consent:
+    get:
+      operationId: getAnalyticsConsent
+      tags: [analytics]
+      summary: Get the signed-in user's analytics consent status
+      responses:
+        "200":
+          description: Consent status for the signed-in user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsConsent"
+        "401":
+          description: Sign-in required
+    post:
+      operationId: grantAnalyticsConsent
+      tags: [analytics]
+      summary: Grant optional analytics consent for an adult user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyticsConsentGrant"
+      responses:
+        "200":
+          description: Consent recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsConsent"
+        "400":
+          description: Adult attestation or policy version is invalid
+        "401":
+          description: Sign-in required
+    delete:
+      operationId: revokeAnalyticsConsent
+      tags: [analytics]
+      summary: Revoke analytics consent and erase linked analytics events
+      responses:
+        "204":
+          description: Consent revoked and linked analytics events erased
+        "401":
+          description: Sign-in required
+  /analytics/events:
+    post:
+      operationId: recordAnalyticsEvents
+      tags: [analytics]
+      summary: Record an allowlisted event batch only after consent
+      description: Stores pseudonymous daily events only. Hydration is represented by a count bucket and target flag; raw volume, drink type, timestamps, body profile, and location are not accepted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyticsEventBatch"
+      responses:
+        "200":
+          description: Events accepted or deduplicated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsEventBatchResult"
+        "400":
+          description: Invalid event batch
+        "401":
+          description: Sign-in required
+        "403":
+          description: Analytics consent is not active
+  /admin/access:
+    get:
+      operationId: getAdminAccess
+      tags: [admin]
+      summary: Check whether the signed-in user is an authorized Ohiya admin
+      responses:
+        "200":
+          description: Access status; contains no analytics data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccess"
+        "401":
+          description: Sign-in required
+  /admin/analytics/overview:
+    get:
+      operationId: getAdminAnalyticsOverview
+      tags: [admin]
+      summary: Get privacy-safe analytics overview metrics
+      parameters:
+        - { in: query, name: from, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+        - { in: query, name: to, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+      responses:
+        "200":
+          description: Aggregate overview for the selected range
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAnalyticsOverview"
+        "400":
+          description: Invalid date range
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+  /admin/analytics/activity:
+    get:
+      operationId: getAdminAnalyticsActivity
+      tags: [admin]
+      summary: Get daily aggregate activity and goal trends
+      parameters:
+        - { in: query, name: from, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+        - { in: query, name: to, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+      responses:
+        "200":
+          description: One aggregate row per calendar day
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminDailyActivity"
+        "400":
+          description: Invalid date range
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+  /admin/analytics/cohorts:
+    get:
+      operationId: getAdminAnalyticsCohorts
+      tags: [admin]
+      summary: Get consent-month activation and retention cohorts
+      parameters:
+        - { in: query, name: from, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+        - { in: query, name: to, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+      responses:
+        "200":
+          description: Aggregate monthly cohorts without user-level rows
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminAnalyticsCohort"
+        "400":
+          description: Invalid date range
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+  /admin/analytics/platforms:
+    get:
+      operationId: getAdminAnalyticsPlatforms
+      tags: [admin]
+      summary: Get aggregate platform and app-version breakdowns
+      parameters:
+        - { in: query, name: from, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+        - { in: query, name: to, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+      responses:
+        "200":
+          description: Aggregate platform and version rows
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminPlatformBreakdown"
+        "400":
+          description: Invalid date range
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+  /admin/analytics/duta:
+    get:
+      operationId: getAdminDutaAnalytics
+      tags: [admin]
+      summary: Get aggregate Duta referrals and simulated commission trends
+      parameters:
+        - { in: query, name: from, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+        - { in: query, name: to, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+      responses:
+        "200":
+          description: Aggregate Duta metrics, explicitly marked as simulations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDutaAnalytics"
+        "400":
+          description: Invalid date range
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+  /admin/analytics/exports:
+    post:
+      operationId: logAdminAnalyticsExport
+      tags: [admin]
+      summary: Audit a requested aggregate CSV export
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminAnalyticsExportAudit"
+      responses:
+        "200":
+          description: Export access recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAnalyticsExportResult"
+        "400":
+          description: Invalid export range or dataset
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
   /duta/dashboard:
     get:
       operationId: getDutaDashboard
@@ -115,6 +337,167 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 components:
   schemas:
+    AnalyticsConsent:
+      type: object
+      additionalProperties: false
+      required: [enabled, enabledAt, noticeVersion, retentionDays]
+      properties:
+        enabled: { type: boolean }
+        enabledAt: { type: ["string", "null"], format: date-time }
+        noticeVersion: { type: ["string", "null"] }
+        retentionDays: { type: integer, enum: [180] }
+    AnalyticsConsentGrant:
+      type: object
+      additionalProperties: false
+      required: [noticeVersion, adultAttested]
+      properties:
+        noticeVersion: { type: string, enum: [v1-2026-11-29] }
+        adultAttested: { type: boolean, enum: [true] }
+    AnalyticsEvent:
+      type: object
+      additionalProperties: false
+      required: [eventType, eventDate, platform, appVersion]
+      properties:
+        eventType:
+          type: string
+          enum: [app_opened, daily_hydration_summary]
+        eventDate:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        platform:
+          type: string
+          enum: [ios, android, web]
+        appVersion:
+          type: string
+          minLength: 1
+          maxLength: 32
+        loggedCountBucket:
+          type: string
+          enum: [zero, one, two_to_four, five_or_more]
+        goalReached:
+          type: boolean
+    AnalyticsEventBatch:
+      type: object
+      additionalProperties: false
+      required: [events]
+      properties:
+        events:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/AnalyticsEvent"
+    AnalyticsEventBatchResult:
+      type: object
+      additionalProperties: false
+      required: [accepted, stored]
+      properties:
+        accepted: { type: boolean, enum: [true] }
+        stored: { type: integer, minimum: 0, maximum: 30 }
+    AdminAccess:
+      type: object
+      additionalProperties: false
+      required: [authorized, configured]
+      properties:
+        authorized: { type: boolean }
+        configured: { type: boolean }
+    AdminAnalyticsOverview:
+      type: object
+      additionalProperties: false
+      required: [from, to, consentedUsers, newConsents, activeUsers, activatedUsers, activationEligibleUsers, activationRatePercent, retainedDay7Percent, retentionDay7EligibleUsers, dutaMembers, recruits, network, simulatedActiveSubscriptions, simulatedCommissionIdr, simulationOnly, retentionDays]
+      properties:
+        from: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        to: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        consentedUsers: { type: integer }
+        newConsents: { type: integer }
+        activeUsers: { type: integer }
+        activatedUsers: { type: integer }
+        activationEligibleUsers: { type: integer }
+        activationRatePercent: { type: number }
+        retainedDay7Percent: { type: number }
+        retentionDay7EligibleUsers: { type: integer }
+        dutaMembers: { type: integer }
+        recruits: { type: integer }
+        network: { type: integer }
+        simulatedActiveSubscriptions: { type: integer }
+        simulatedCommissionIdr: { type: integer }
+        simulationOnly: { type: boolean, enum: [true] }
+        retentionDays: { type: integer, enum: [180] }
+    AdminDailyActivity:
+      type: object
+      additionalProperties: false
+      required: [date, activeUsers, hydrationUsers, goalReachedPercent]
+      properties:
+        date: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        activeUsers: { type: integer }
+        hydrationUsers: { type: integer }
+        goalReachedPercent: { type: number }
+    AdminAnalyticsCohort:
+      type: object
+      additionalProperties: false
+      required: [cohortMonth, consentedUsers, activatedWithin7Days, activationEligibleUsers, retainedDay7Users, retainedDay30Users, day7EligibleUsers, day30EligibleUsers]
+      properties:
+        cohortMonth: { type: string, pattern: '^\d{4}-\d{2}$' }
+        consentedUsers: { type: integer }
+        activatedWithin7Days: { type: integer }
+        activationEligibleUsers: { type: integer }
+        retainedDay7Users: { type: integer }
+        retainedDay30Users: { type: integer }
+        day7EligibleUsers: { type: integer }
+        day30EligibleUsers: { type: integer }
+    AdminPlatformBreakdown:
+      type: object
+      additionalProperties: false
+      required: [platform, appVersion, activeUsers, hydrationDays]
+      properties:
+        platform:
+          type: string
+          enum: [ios, android, web]
+        appVersion: { type: string }
+        activeUsers: { type: integer }
+        hydrationDays: { type: integer }
+    AdminDutaAnalytics:
+      type: object
+      additionalProperties: false
+      required: [simulationOnly, dutaMembers, recruits, network, activeSubscriptions, simulatedCommissionIdr, monthly]
+      properties:
+        simulationOnly: { type: boolean, enum: [true] }
+        dutaMembers: { type: integer }
+        recruits: { type: integer }
+        network: { type: integer }
+        activeSubscriptions: { type: integer }
+        simulatedCommissionIdr: { type: integer }
+        monthly:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminDutaMonth"
+    AdminDutaMonth:
+      type: object
+      additionalProperties: false
+      required: [month, recruits, network, simulatedPeriods, directCommissionIdr, networkCommissionIdr]
+      properties:
+        month: { type: string, pattern: '^\d{4}-\d{2}$' }
+        recruits: { type: integer }
+        network: { type: integer }
+        simulatedPeriods: { type: integer }
+        directCommissionIdr: { type: integer }
+        networkCommissionIdr: { type: integer }
+    AdminAnalyticsExportAudit:
+      type: object
+      additionalProperties: false
+      required: [dataset, from, to]
+      properties:
+        dataset:
+          type: string
+          enum: [activity, cohorts, platforms, duta]
+        from: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        to: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+    AdminAnalyticsExportResult:
+      type: object
+      additionalProperties: false
+      required: [accepted]
+      properties:
+        accepted: { type: boolean, enum: [true] }
     DutaEnrollment:
       type: object
       additionalProperties: false

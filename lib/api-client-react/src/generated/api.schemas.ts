@@ -5,6 +5,204 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type AnalyticsConsentRetentionDays = typeof AnalyticsConsentRetentionDays[keyof typeof AnalyticsConsentRetentionDays];
+
+
+export const AnalyticsConsentRetentionDays = {
+  NUMBER_180: 180,
+} as const;
+
+export interface AnalyticsConsent {
+  enabled: boolean;
+  /** @nullable */
+  enabledAt: string | null;
+  /** @nullable */
+  noticeVersion: string | null;
+  retentionDays: AnalyticsConsentRetentionDays;
+}
+
+export type AnalyticsConsentGrantNoticeVersion = typeof AnalyticsConsentGrantNoticeVersion[keyof typeof AnalyticsConsentGrantNoticeVersion];
+
+
+export const AnalyticsConsentGrantNoticeVersion = {
+  'v1-2026-11-29': 'v1-2026-11-29',
+} as const;
+
+export interface AnalyticsConsentGrant {
+  noticeVersion: AnalyticsConsentGrantNoticeVersion;
+  adultAttested: true;
+}
+
+export type AnalyticsEventEventType = typeof AnalyticsEventEventType[keyof typeof AnalyticsEventEventType];
+
+
+export const AnalyticsEventEventType = {
+  app_opened: 'app_opened',
+  daily_hydration_summary: 'daily_hydration_summary',
+} as const;
+
+export type AnalyticsEventPlatform = typeof AnalyticsEventPlatform[keyof typeof AnalyticsEventPlatform];
+
+
+export const AnalyticsEventPlatform = {
+  ios: 'ios',
+  android: 'android',
+  web: 'web',
+} as const;
+
+export type AnalyticsEventLoggedCountBucket = typeof AnalyticsEventLoggedCountBucket[keyof typeof AnalyticsEventLoggedCountBucket];
+
+
+export const AnalyticsEventLoggedCountBucket = {
+  zero: 'zero',
+  one: 'one',
+  two_to_four: 'two_to_four',
+  five_or_more: 'five_or_more',
+} as const;
+
+export interface AnalyticsEvent {
+  eventType: AnalyticsEventEventType;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  eventDate: string;
+  platform: AnalyticsEventPlatform;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  appVersion: string;
+  loggedCountBucket?: AnalyticsEventLoggedCountBucket;
+  goalReached?: boolean;
+}
+
+export interface AnalyticsEventBatch {
+  /**
+     * @minItems 1
+     * @maxItems 30
+     */
+  events: AnalyticsEvent[];
+}
+
+export interface AnalyticsEventBatchResult {
+  accepted: true;
+  /**
+     * @minimum 0
+     * @maximum 30
+     */
+  stored: number;
+}
+
+export interface AdminAccess {
+  authorized: boolean;
+  configured: boolean;
+}
+
+export type AdminAnalyticsOverviewRetentionDays = typeof AdminAnalyticsOverviewRetentionDays[keyof typeof AdminAnalyticsOverviewRetentionDays];
+
+
+export const AdminAnalyticsOverviewRetentionDays = {
+  NUMBER_180: 180,
+} as const;
+
+export interface AdminAnalyticsOverview {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  from: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  to: string;
+  consentedUsers: number;
+  newConsents: number;
+  activeUsers: number;
+  activatedUsers: number;
+  activationEligibleUsers: number;
+  activationRatePercent: number;
+  retainedDay7Percent: number;
+  retentionDay7EligibleUsers: number;
+  dutaMembers: number;
+  recruits: number;
+  network: number;
+  simulatedActiveSubscriptions: number;
+  simulatedCommissionIdr: number;
+  simulationOnly: true;
+  retentionDays: AdminAnalyticsOverviewRetentionDays;
+}
+
+export interface AdminDailyActivity {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  date: string;
+  activeUsers: number;
+  hydrationUsers: number;
+  goalReachedPercent: number;
+}
+
+export interface AdminAnalyticsCohort {
+  /** @pattern ^\d{4}-\d{2}$ */
+  cohortMonth: string;
+  consentedUsers: number;
+  activatedWithin7Days: number;
+  activationEligibleUsers: number;
+  retainedDay7Users: number;
+  retainedDay30Users: number;
+  day7EligibleUsers: number;
+  day30EligibleUsers: number;
+}
+
+export type AdminPlatformBreakdownPlatform = typeof AdminPlatformBreakdownPlatform[keyof typeof AdminPlatformBreakdownPlatform];
+
+
+export const AdminPlatformBreakdownPlatform = {
+  ios: 'ios',
+  android: 'android',
+  web: 'web',
+} as const;
+
+export interface AdminPlatformBreakdown {
+  platform: AdminPlatformBreakdownPlatform;
+  appVersion: string;
+  activeUsers: number;
+  hydrationDays: number;
+}
+
+export interface AdminDutaMonth {
+  /** @pattern ^\d{4}-\d{2}$ */
+  month: string;
+  recruits: number;
+  network: number;
+  simulatedPeriods: number;
+  directCommissionIdr: number;
+  networkCommissionIdr: number;
+}
+
+export interface AdminDutaAnalytics {
+  simulationOnly: true;
+  dutaMembers: number;
+  recruits: number;
+  network: number;
+  activeSubscriptions: number;
+  simulatedCommissionIdr: number;
+  monthly: AdminDutaMonth[];
+}
+
+export type AdminAnalyticsExportAuditDataset = typeof AdminAnalyticsExportAuditDataset[keyof typeof AdminAnalyticsExportAuditDataset];
+
+
+export const AdminAnalyticsExportAuditDataset = {
+  activity: 'activity',
+  cohorts: 'cohorts',
+  platforms: 'platforms',
+  duta: 'duta',
+} as const;
+
+export interface AdminAnalyticsExportAudit {
+  dataset: AdminAnalyticsExportAuditDataset;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  from: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  to: string;
+}
+
+export interface AdminAnalyticsExportResult {
+  accepted: true;
+}
+
 export interface DutaEnrollment {
   /** @maxLength 20 */
   referralCode?: string;
@@ -82,6 +280,61 @@ export interface LocalWeather {
 export interface HealthStatus {
   status: string;
 }
+
+export type GetAdminAnalyticsOverviewParams = {
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+from: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+to: string;
+};
+
+export type GetAdminAnalyticsActivityParams = {
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+from: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+to: string;
+};
+
+export type GetAdminAnalyticsCohortsParams = {
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+from: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+to: string;
+};
+
+export type GetAdminAnalyticsPlatformsParams = {
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+from: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+to: string;
+};
+
+export type GetAdminDutaAnalyticsParams = {
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+from: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+to: string;
+};
 
 export type GetDutaDashboardParams = {
 months?: GetDutaDashboardMonths;

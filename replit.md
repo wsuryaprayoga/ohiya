@@ -11,6 +11,7 @@ An Indonesian mobile drinking tracker based on the user's Ohiya! Figma designs, 
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - Required env: `DATABASE_URL` — Postgres connection string
+- Optional env: `OHIYA_ADMIN_EMAILS` — comma-separated verified admin emails; dashboard access stays disabled when empty
 
 ## Stack
 
@@ -31,6 +32,7 @@ _Populate as you build — short repo map plus pointers to the source-of-truth f
 - Google sign-in provides online identity; hydration records and preferences remain on the device, isolated per account.
 - Do not add cloud synchronization or server-side hydration storage without the user's approval.
 - Approved Duta exception: store referral relationships, simulation membership periods, and only the latest recording date after Duta consent. Never upload hydration contents or amounts. Duta payment QR and commissions are explicitly simulations until real payment verification exists.
+- Approved analytics exception: only users who opt in and attest they are 18+ send post-consent daily aggregates (log-count bucket, target flag, platform, and app version). Never send hydration contents/amounts, drink types, exact log times, location, or body profile. Retain analytics events for 180 days; the admin dashboard only returns aggregates, and revoking consent deletes linked events.
 - Body profile uses canonical kilograms with Kg/Lbs presentation; new optional profile fields must remain compatible with existing device data.
 - Weather uses foreground location only after consent. Approximate coordinates are processed by the API without persistence or request-body logging, using Open-Meteo and OpenStreetMap Nominatim; no hydration/body data is accepted by the weather endpoint.
 - Public weather providers have service/usage limits; assess their terms and select an appropriate provider plan before commercial-scale rollout.

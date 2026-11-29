@@ -3,8 +3,16 @@ import { Platform, ScrollView, StyleSheet, Switch, TextInput, View } from 'react
 import { useAuth, useUser } from '@clerk/expo';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as StoreReview from 'expo-store-review';
+import {
+  getGetAnalyticsConsentQueryKey,
+  useGetAnalyticsConsent,
+  useGrantAnalyticsConsent,
+  useRevokeAnalyticsConsent,
+} from '@workspace/api-client-react';
+import { ANALYTICS_NOTICE_VERSION } from '@workspace/api-zod';
 import { fonts, palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
 import {
@@ -41,13 +49,14 @@ const SoonTag = () => (
   </View>
 );
 
-function SettingSwitch({ value, onValueChange, testID }: { value: boolean; onValueChange: (value: boolean) => void; testID?: string }) {
+function SettingSwitch({ value, onValueChange, testID, disabled }: { value: boolean; onValueChange: (value: boolean) => void; testID?: string; disabled?: boolean }) {
   return (
-    <View style={styles.switchShell}>
+    <View style={[styles.switchShell, disabled && { opacity: 0.55 }]}>
       <Switch
         testID={testID}
         value={value}
         onValueChange={onValueChange}
+        disabled={disabled}
         trackColor={{ true: palette.white, false: palette.white }}
         ios_backgroundColor={palette.white}
         thumbColor={value ? palette.blueBright : palette.gray}
@@ -74,9 +83,10 @@ function Stepper({ value, onChange, min, max, step = 1, suffix }: { value: numbe
 export default function Profile() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { signOut } = useAuth();
+  const { signOut, userId } = useAuth();
   const { user } = useUser();
   const { status, entries, settings, updateSettings, clearEntries } = useHydration();
+  const queryClient = useQueryClient();
   const tap = useHaptic();
   const toast = useToast();
   const [info, setInfo] = useState<Info>(null);
@@ -84,6 +94,21 @@ export default function Profile() {
   const [confirm, setConfirm] = useState<null | 'clear' | 'logout'>(null);
   const [nameDraft, setNameDraft] = useState('');
   const [reminderDraft, setReminderDraft] = useState<Settings['reminder']>(settings.reminder);
+  const [adultConfirmed, setAdultConfirmed] = useState(false);
+  const consentQueryKey = [...getGetAnalyticsConsentQueryKey(), userId ?? 'signed-out'];
+  const analyticsConsent = useGetAnalyticsConsent({
+    query: {
+      queryKey: consentQueryKey,
+      enabled: Boolean(userId),
+      staleTime: 5 * 60 * 1000,
+      refetchOnWindowFocus: false,
+    },
+  });
+  const grantAnalyticsConsent = useGrantAnalyticsConsent();
+  const revokeAnalyticsConsent = useRevokeAnalyticsConsent();
+  const analyticsBusy = analyticsConsent.isLoading || analyticsConsent.isFetching ||
+    grantAnalyticsConsent.isPending || revokeAnalyticsConsent.isPending;
+  const canEnableAnalytics = settings.age == null ? adultConfirmed : settings.age >= 18;
 
   const totalMl = useMemo(() => entries.reduce((s, e) => s + e.amountMl, 0), [entries]);
   const met = useMemo(() => daysTargetMet(entries, settings.dailyTargetMl), [entries, settings.dailyTargetMl]);
@@ -97,7 +122,41 @@ export default function Profile() {
     const ok = await updateSettings(patch);
     tap(ok ? 'success' : 'warning');
     toast.show(ok ? msg : 'Gagal menyimpan pengaturan', ok ? 'ok' : 'err');
+    if (ok && patch.age != null && patch.age < 18 && analyticsConsent.data?.enabled) {
+      revokeAnalyticsConsent.mutate(undefined, {
+        onSuccess: () => {
+          void queryClient.invalidateQueries({ queryKey: getGetAnalyticsConsentQueryKey() });
+        },
+        onError: () => toast.show('Gagal mencabut persetujuan analitik. Matikan lagi dari Privasi & data.', 'err'),
+      });
+    }
     return ok;
+  };
+  const setAnalyticsConsent = (enabled: boolean) => {
+    if (enabled) {
+      if (!canEnableAnalytics) {
+        toast.show('Konfirmasi usia 18 tahun ke atas untuk mengaktifkan analitik.', 'err');
+        return;
+      }
+      grantAnalyticsConsent.mutate(
+        { data: { noticeVersion: ANALYTICS_NOTICE_VERSION, adultAttested: true } },
+        {
+          onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: getGetAnalyticsConsentQueryKey() });
+            toast.show('Berbagi analitik diaktifkan');
+          },
+          onError: () => toast.show('Persetujuan belum dapat disimpan. Coba lagi.', 'err'),
+        },
+      );
+      return;
+    }
+    revokeAnalyticsConsent.mutate(undefined, {
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: getGetAnalyticsConsentQueryKey() });
+        toast.show('Persetujuan dicabut dan data analitik dihapus');
+      },
+      onError: () => toast.show('Persetujuan belum dapat dicabut. Coba lagi.', 'err'),
+    });
   };
   const suggestion = settings.age != null && settings.age < 18 ? null : suggestedTarget(settings.weightKg, settings.activity);
   const trimmedName = nameDraft.trim();
@@ -245,6 +304,50 @@ export default function Profile() {
 
         <T w="medium" style={styles.h2}>Privasi & data</T>
         <View style={[styles.card, { marginTop: 12 }]}>
+          <Row
+            testID="analytics-consent"
+            label="Analitik agregat (opsional)"
+            sub={analyticsConsent.isError
+              ? 'Status persetujuan tidak dapat dimuat.'
+              : analyticsConsent.data?.enabled && analyticsConsent.data.noticeVersion !== ANALYTICS_NOTICE_VERSION
+                ? 'Kebijakan berubah; matikan lalu aktifkan kembali untuk menyetujui versi terbaru.'
+                : 'Isi ringkasan tidak berisi nama/email, volume, jenis minuman, atau profil tubuh.'}
+            right={
+              <SettingSwitch
+                testID="analytics-consent-toggle"
+                value={analyticsConsent.data?.enabled === true}
+                disabled={analyticsBusy || analyticsConsent.isError || (!analyticsConsent.data?.enabled && !canEnableAnalytics)}
+                onValueChange={setAnalyticsConsent}
+              />
+            }
+          />
+          {analyticsConsent.data?.enabled && analyticsConsent.data.noticeVersion !== ANALYTICS_NOTICE_VERSION ? (
+            <Row
+              testID="analytics-consent-refresh"
+              label="Setujui kebijakan terbaru"
+              sub="Aktifkan kembali analitik setelah membaca ringkasan privasi."
+              onPress={() => setAnalyticsConsent(true)}
+            />
+          ) : null}
+          <View style={styles.analyticsNotice}>
+            <T style={styles.rowSub}>
+              Jika aktif, Ohiya! mengirim kategori jumlah catatan setelah izin, pencapaian target, platform, dan versi aplikasi.
+              Data dihapus otomatis dalam 180 hari; izin bisa dicabut kapan saja.
+            </T>
+          </View>
+          {settings.age == null ? (
+            <Row
+              testID="analytics-adult-attestation"
+              label="Saya berusia 18 tahun ke atas"
+              sub="Konfirmasi ini diperlukan untuk ikut berbagi analitik."
+              right={<SettingSwitch value={adultConfirmed} onValueChange={setAdultConfirmed} disabled={analyticsBusy} />}
+            />
+          ) : settings.age < 18 ? (
+            <View style={styles.analyticsNotice}>
+              <T style={styles.rowSub}>Analitik tidak tersedia untuk pengguna di bawah 18 tahun. Usia tidak dikirim ke server.</T>
+            </View>
+          ) : null}
+          <Divider />
           <Row testID="privacy-policy" label="Kebijakan Privasi" onPress={() => router.push('/privacy')} />
           <Divider />
           <Row testID="contact-us" label="Hubungi kami" onPress={() => setInfo({ title: 'Hubungi kami', message: 'Alamat email dukungan Ohiya! belum disiapkan.' })} />
@@ -354,6 +457,7 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderColor: palette.line, borderRadius: 15, overflow: 'hidden' },
   switchShell: { width: 54, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: palette.white, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.lineSoft, shadowColor: palette.navy, shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 },
+  analyticsNotice: { paddingHorizontal: 16, paddingBottom: 12 },
   rowLabel: { fontSize: 13, color: palette.ink },
   rowSub: { fontSize: 11, color: palette.gray, marginTop: 2 },
   rowVal: { fontSize: 12, color: palette.gray },
