@@ -2,6 +2,7 @@
   "expo": {
     "name": "Ohiya!",
     "slug": "ohiya",
+    "owner": "ohiya-hydration",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -37,6 +38,11 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "85e2d4d0-b40d-43ac-831e-d8d60bcdb486"
+      }
     }
   }
 }
