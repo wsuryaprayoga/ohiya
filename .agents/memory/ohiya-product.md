@@ -26,3 +26,9 @@ The body profile must include gender (Laki-laki/Perempuan), age (5–70 years), 
 **Why:** The user explicitly specified these profile fields and choices.
 
 **How to apply:** Keep these options and age limits when extending the local body profile.
+
+The APK demo uses Satria without real Google login; the Google button is a mockup. Duta UI must also appear for this demo account.
+
+**Why:** The user approved bypassing login for the APK demo only and explicitly requested Duta UI on that account.
+
+**How to apply:** Preserve real authentication in normal builds and the admin dashboard. Label example Duta data clearly and never send demo membership, referral, or activity writes to the server.
