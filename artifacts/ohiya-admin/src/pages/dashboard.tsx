@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { useClerk } from "@clerk/react";
 import { CSVLink } from "react-csv";
 import {
   Area, AreaChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer,
@@ -89,6 +90,7 @@ function Metric({ label, value, note, icon: Icon, loading, tone = "blue" }: {
 }
 
 export default function Dashboard() {
+  const { signOut } = useClerk();
   const initialStart = useMemo(() => dateString(new Date(Date.now() - 29 * 86400000)), []);
   const [from, setFrom] = useState(initialStart);
   const [to, setTo] = useState(dateString(new Date()));
@@ -150,6 +152,10 @@ export default function Dashboard() {
     await Promise.all([access.refetch(), ...querySet.map((q) => q.refetch())]);
     window.setTimeout(() => setIsSpinning(false), 600);
   };
+  const handleReturnToLogin = async () => {
+    await signOut();
+    window.location.assign(`${import.meta.env.BASE_URL}sign-in`);
+  };
   const auditExport = (dataset: AdminAnalyticsExportAuditDataset) => exportAudit.mutate({ data: { dataset, from, to } });
   const gridColor = isDark ? "rgba(255,255,255,0.08)" : "#e7e9e8";
   const tickColor = isDark ? "#a1abb4" : "#748087";
@@ -174,7 +180,19 @@ export default function Dashboard() {
 
   if (access.isLoading) return <main className="min-h-[100dvh] bg-background p-6"><div className="mx-auto max-w-6xl space-y-4"><Skeleton className="h-12 w-64" /><Skeleton className="h-36 w-full" /><Skeleton className="h-80 w-full" /></div></main>;
   if (accessFailed) return <div className="flex min-h-[100dvh] items-center justify-center bg-background p-6"><div className="max-w-md rounded-2xl border border-border bg-card p-8 text-center"><ShieldCheck className="mx-auto mb-4 size-9 text-amber-600" /><h1 className="font-display text-2xl font-bold">Akses admin belum tersedia</h1><p className="mt-2 text-sm text-muted-foreground">Status otorisasi tidak dapat diverifikasi. Pastikan konfigurasi admin tersedia, lalu coba lagi.</p><button onClick={() => void access.refetch()} className="mt-5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Coba lagi</button></div></div>;
-  if (access.data && !access.data.authorized) return <div className="flex min-h-[100dvh] items-center justify-center bg-background p-6"><div className="max-w-md rounded-2xl border border-border bg-card p-8 text-center"><ShieldCheck className="mx-auto mb-4 size-9 text-amber-600" /><h1 className="font-display text-2xl font-bold">{access.data.configured ? "Akses ditolak" : "Admin belum dikonfigurasi"}</h1><p className="mt-2 text-sm text-muted-foreground">{access.data.configured ? "Akun ini tidak memiliki izin untuk melihat analitik Ohiya." : "Konfigurasi admin belum tersedia. Periksa kembali setelah allowlist disiapkan."}</p><button onClick={() => void access.refetch()} disabled={access.isFetching} className="mt-5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">{access.isFetching ? "Memeriksa…" : "Periksa lagi"}</button></div></div>;
+  if (access.data && !access.data.authorized) return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-background p-6">
+      <div className="max-w-md rounded-2xl border border-border bg-card p-8 text-center">
+        <ShieldCheck className="mx-auto mb-4 size-9 text-amber-600" />
+        <h1 className="font-display text-2xl font-bold">{access.data.configured ? "Akses ditolak" : "Admin belum dikonfigurasi"}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{access.data.configured ? "Akun ini tidak memiliki izin untuk melihat analitik Ohiya." : "Konfigurasi admin belum tersedia. Periksa kembali setelah allowlist disiapkan."}</p>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <button onClick={() => void access.refetch()} disabled={access.isFetching} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">{access.isFetching ? "Memeriksa…" : "Periksa lagi"}</button>
+          <button onClick={() => void handleReturnToLogin()} className="rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-secondary">Kembali ke login</button>
+        </div>
+      </div>
+    </div>
+  );
 
   return <div className="min-h-[100dvh] bg-background text-foreground">
     <div className="flex min-h-[100dvh]">
