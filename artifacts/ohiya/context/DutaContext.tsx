@@ -40,6 +40,45 @@ function localLatestDate(timestamps: number[]): string | null {
   }).format(new Date(latest));
 }
 
+function createDemoDashboard(months: Months): DutaDashboard {
+  const now = new Date();
+  const recruitsByMonth = [1, 0, 2, 1, 2, 0, 1, 1, 2, 1, 1, 0];
+  const networkByMonth = [0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 0];
+  const chart = recruitsByMonth.map((recruits, index) => {
+    const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + index, 1));
+    return {
+      month: `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`,
+      recruits,
+      network: networkByMonth[index],
+    };
+  }).slice(-months);
+
+  return {
+    membership: {
+      referralCode: 'DEMO-SATRIA',
+      joinedAt: new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000).toISOString(),
+      activeUntil: new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+      active: true,
+      premiumActive: true,
+      currentPeriod: 2,
+      simulation: true,
+      monthlyFeeIdr: 30_000,
+      activitySharing: false,
+    },
+    recruits: 12,
+    network: 7,
+    activeRecruits: 9,
+    activeNetwork: 5,
+    activeRecruitsPercent: 75,
+    activeNetworkPercent: 71.4,
+    commissionIdr: 22_000,
+    recruitCommissionIdr: 18_000,
+    networkCommissionIdr: 4_000,
+    activityWindowDays: 7,
+    chart,
+  };
+}
+
 export function DutaProvider({ children }: { children: React.ReactNode }) {
   const { userId, isSignedIn, getToken, isDemo } = useAppIdentity();
   const { entries, status } = useHydration();
@@ -47,6 +86,7 @@ export function DutaProvider({ children }: { children: React.ReactNode }) {
   const [months, setMonths] = useState<Months>(6);
   const [syncRetry, setSyncRetry] = useState(0);
   const [syncFailureFor, setSyncFailureFor] = useState<string | null>(null);
+  const demoDashboard = useMemo(() => createDemoDashboard(months), [months]);
 
   // Web uses same-origin Clerk cookies. Only native clients need bearer tokens.
   useLayoutEffect(() => {
@@ -103,11 +143,11 @@ export function DutaProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <Context.Provider value={{
-      dashboard: !isDemo && isSignedIn ? query.data : undefined, isDemo, months, setMonths,
+      dashboard: isDemo ? demoDashboard : isSignedIn ? query.data : undefined, isDemo, months, setMonths,
       isLoading: !isDemo && query.isLoading, error: !isDemo && query.isError ? errorMessage(query.error) : null,
-      refetch: () => { void query.refetch(); setSyncRetry((n) => n + 1); },
+      refetch: () => { if (!isDemo) { void query.refetch(); setSyncRetry((n) => n + 1); } },
       simulate, isSimulating: subscription.isPending,
-      activitySyncError: userId !== null && syncFailureFor === userId,
+      activitySyncError: !isDemo && userId !== null && syncFailureFor === userId,
     }}>
       {children}
     </Context.Provider>

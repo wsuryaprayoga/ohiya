@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "com.ohiya.app",
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"

@@ -12,7 +12,8 @@
     "demo": {
       "extends": "preview",
       "env": {
-        "EXPO_PUBLIC_DEMO_MODE": "true"
+        "EXPO_PUBLIC_DEMO_MODE": "true",
+        "EXPO_PUBLIC_DOMAIN": "ohiya-hydration.replit.app"
       }
     }
   }

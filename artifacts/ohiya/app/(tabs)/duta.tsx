@@ -89,13 +89,15 @@ export default function DutaScreen() {
         <T w="medium" style={styles.title} numberOfLines={2}>{name}</T>
 
         {duta.isDemo ? (
-          <View style={styles.errorCard}>
-            <T w="medium" style={{ fontSize: 17, color: palette.navy }}>Mode demo</T>
+          <View style={styles.demoNotice}>
+            <T w="medium" style={{ fontSize: 16, color: palette.navy }}>Pratinjau UI demo</T>
             <T style={{ fontSize: 13, color: palette.gray, marginTop: 6, lineHeight: 19 }}>
-              Data Program Duta memerlukan login aktif dan tidak dimuat pada APK demo.
+              Angka dan kode Duta di bawah hanya data contoh. Tidak ada keanggotaan atau komisi nyata, dan perubahan tidak disimpan.
             </T>
           </View>
-        ) : duta.isLoading && !d ? (
+        ) : null}
+
+        {duta.isLoading && !d ? (
           <View style={{ gap: 14, marginTop: 16 }}>
             <Skeleton style={{ height: 150, borderRadius: 22 }} />
             <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -206,11 +208,13 @@ export default function DutaScreen() {
               <T w="light" style={{ fontSize: 13, color: palette.gray }}>Kode Duta kamu</T>
               <View style={{ gap: 10, marginTop: 4 }}>
                 <T w="semibold" selectable adjustsFontSizeToFit minimumFontScale={0.7} style={styles.code} numberOfLines={1}>{m.referralCode}</T>
-                <Press testID="duta-share" disabled={!m.active} onPress={share} style={[styles.pill, { alignSelf: 'flex-start' }]}>
-                  <T w="medium" style={{ color: palette.white, fontSize: 14 }}>Bagikan</T>
+                <Press testID="duta-share" disabled={duta.isDemo || !m.active} onPress={share} style={[styles.pill, { alignSelf: 'flex-start', opacity: duta.isDemo ? 0.55 : 1 }]}>
+                  <T w="medium" style={{ color: palette.white, fontSize: 14 }}>{duta.isDemo ? 'Pratinjau saja' : 'Bagikan'}</T>
                 </Press>
               </View>
-              {!m.active ? (
+              {duta.isDemo ? (
+                <T w="light" style={{ fontSize: 12, color: palette.slate, marginTop: 6 }}>Kode contoh ini tidak dapat digunakan untuk referral.</T>
+              ) : !m.active ? (
                 <T w="light" style={{ fontSize: 12, color: palette.slate, marginTop: 6 }}>Kode bisa dibagikan saat keanggotaan aktif.</T>
               ) : null}
             </View>
@@ -293,6 +297,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: palette.white },
   content: { paddingHorizontal: 20, paddingBottom: 40 },
   title: { fontSize: 28, color: palette.navy, marginBottom: 14 },
+  demoNotice: { marginTop: 2, marginBottom: 14, backgroundColor: palette.mist, borderWidth: 1, borderColor: palette.mistBorder, borderRadius: 18, padding: 16 },
   hero: { borderRadius: 22, padding: 18 },
   heroCrown: { width: 40, height: 40, borderRadius: 20, backgroundColor: palette.white, alignItems: 'center', justifyContent: 'center' },
   heroDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.3)', marginVertical: 14 },
