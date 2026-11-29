@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { useClerk } from "@clerk/react";
+import { useClerk, useUser } from "@clerk/react";
 import { CSVLink } from "react-csv";
 import {
   Area, AreaChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer,
@@ -91,6 +91,7 @@ function Metric({ label, value, note, icon: Icon, loading, tone = "blue" }: {
 
 export default function Dashboard() {
   const { signOut } = useClerk();
+  const { user } = useUser();
   const initialStart = useMemo(() => dateString(new Date(Date.now() - 29 * 86400000)), []);
   const [from, setFrom] = useState(initialStart);
   const [to, setTo] = useState(dateString(new Date()));
@@ -186,6 +187,7 @@ export default function Dashboard() {
         <ShieldCheck className="mx-auto mb-4 size-9 text-amber-600" />
         <h1 className="font-display text-2xl font-bold">{access.data.configured ? "Akses ditolak" : "Admin belum dikonfigurasi"}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{access.data.configured ? "Akun ini tidak memiliki izin untuk melihat analitik Ohiya." : "Konfigurasi admin belum tersedia. Periksa kembali setelah allowlist disiapkan."}</p>
+        {access.data.configured && user?.primaryEmailAddress?.emailAddress && <p className="mt-3 text-xs text-muted-foreground">Email utama Clerk saat ini: <span className="font-semibold text-foreground">{user.primaryEmailAddress.emailAddress}</span></p>}
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <button onClick={() => void access.refetch()} disabled={access.isFetching} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">{access.isFetching ? "Memeriksa…" : "Periksa lagi"}</button>
           <button onClick={() => void handleReturnToLogin()} className="rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-secondary">Kembali ke login</button>
