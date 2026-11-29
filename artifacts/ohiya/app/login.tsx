@@ -3,12 +3,13 @@ import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from 'react
 import { reloadAppAsync } from 'expo';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
-import { useAuth, useSSO } from '@clerk/expo';
+import { useSSO } from '@clerk/expo';
 import { Image } from 'expo-image';
 import { Redirect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { palette } from '@/constants/colors';
 import { haptic, Press, T } from '@/components/ui';
+import { useAppIdentity } from '@/context/AppIdentityContext';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -28,11 +29,35 @@ function describeError(err: unknown) {
 }
 
 export default function Login() {
+  const { isDemo } = useAppIdentity();
+  return isDemo ? <DemoLogin /> : <GoogleLogin />;
+}
+
+function DemoLogin() {
+  const { isSignedIn, signInDemo } = useAppIdentity();
+  const router = useRouter();
+
+  if (isSignedIn) return <Redirect href="/home" />;
+  return (
+    <LoginScreen
+      demo
+      onPress={() => {
+        signInDemo();
+        router.replace('/home');
+      }}
+      disabled={false}
+      busy={false}
+      error={null}
+      sessionRecovery={false}
+    />
+  );
+}
+
+function GoogleLogin() {
   useWarmUpBrowser();
   const { startSSOFlow } = useSSO();
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useAppIdentity();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sessionRecovery, setSessionRecovery] = useState(false);
@@ -88,6 +113,36 @@ export default function Login() {
   };
 
   return (
+    <LoginScreen
+      demo={false}
+      onPress={signIn}
+      disabled={busy || !isLoaded}
+      busy={busy}
+      error={error}
+      sessionRecovery={sessionRecovery}
+    />
+  );
+}
+
+function LoginScreen({
+  demo,
+  onPress,
+  disabled,
+  busy,
+  error,
+  sessionRecovery,
+}: {
+  demo: boolean;
+  onPress: () => void;
+  disabled: boolean;
+  busy: boolean;
+  error: string | null;
+  sessionRecovery: boolean;
+}) {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+
+  return (
     <ScrollView
       style={{ backgroundColor: palette.white }}
       contentContainerStyle={[styles.root, { paddingTop: Math.max(insets.top, Platform.OS === 'web' ? 67 : 0) + 40, paddingBottom: Math.max(insets.bottom, Platform.OS === 'web' ? 34 : 0) + 16 }]}
@@ -96,7 +151,11 @@ export default function Login() {
       <T w="medium" style={styles.title}>
         Mulai Kebiasaan <T w="medium" style={[styles.title, { color: palette.blueDeep }]}>Hidrasimu</T> Dari Sekarang
       </T>
-      <T style={styles.sub}>Masuk dengan akun Google. Catatan minummu disimpan di perangkat ini, terpisah untuk setiap akun.</T>
+      <T style={styles.sub}>
+        {demo
+          ? 'Mode demo: tombol Google hanya mockup. Aplikasi akan terbuka sebagai Satria tanpa login Google.'
+          : 'Masuk dengan akun Google. Catatan minummu disimpan di perangkat ini, terpisah untuk setiap akun.'}
+      </T>
 
       <View style={{ flex: 1, minHeight: 60 }} />
 
@@ -119,7 +178,7 @@ export default function Login() {
         </View>
       ) : null}
 
-      <Press testID="google-login" onPress={signIn} disabled={busy || !isLoaded} haptics="medium" style={styles.google}>
+      <Press testID="google-login" onPress={onPress} disabled={disabled} haptics="medium" style={styles.google}>
         {busy ? <ActivityIndicator color={palette.blue} /> : <Image source={require('@/assets/photos/g-logo.png')} style={{ width: 24, height: 25 }} />}
         <T style={{ fontSize: 15, color: palette.navy }}>{busy ? 'Menghubungkan ke Google...' : 'Sign in dengan Google'}</T>
       </Press>

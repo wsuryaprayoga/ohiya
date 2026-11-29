@@ -5,6 +5,12 @@
       "android": {
         "buildType": "apk"
       }
+    },
+    "demo": {
+      "extends": "preview",
+      "env": {
+        "EXPO_PUBLIC_DEMO_MODE": "true"
+      }
     }
   }
 }

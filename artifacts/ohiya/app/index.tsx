@@ -2,12 +2,12 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useAuth } from '@clerk/expo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { palette } from '@/constants/colors';
 import { Press, T } from '@/components/ui';
+import { useAppIdentity } from '@/context/AppIdentityContext';
 
 import { ONBOARDED_KEY } from '@/lib/hydration';
 const native = Platform.OS !== 'web';
@@ -38,7 +38,7 @@ function Ripple({ delay }: { delay: number }) {
 
 export default function Opening() {
   const router = useRouter();
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useAppIdentity();
   const insets = useSafeAreaInsets();
   const logo = useRef(new Animated.Value(0)).current;
   const cta = useRef(new Animated.Value(0)).current;

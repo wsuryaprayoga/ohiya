@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { useUser } from '@clerk/expo';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
+import { useAppIdentity } from '@/context/AppIdentityContext';
 import {
   addDays, currentStreak, DRINKS, DrinkType, drinkLabel, fmtLongDate, fmtTime, nextReminder, startOfDay, totalBetween,
 } from '@/lib/hydration';
@@ -34,7 +34,7 @@ function untilLabel(t: number) {
 export default function Home() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user } = useUser();
+  const { user } = useAppIdentity();
   const { status, entries, settings, updateSettings } = useHydration();
   const [sheet, setSheet] = useState<{ open: boolean; type: DrinkType }>({ open: false, type: 'water' });
   const [info, setInfo] = useState<null | 'reminder'>(null);

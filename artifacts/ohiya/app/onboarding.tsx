@@ -2,13 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useAuth } from '@clerk/expo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { palette } from '@/constants/colors';
 import { Press, T } from '@/components/ui';
 import { ONBOARDED_KEY } from '@/lib/hydration';
+import { useAppIdentity } from '@/context/AppIdentityContext';
 
 const SLIDES = [
   {
@@ -32,7 +32,7 @@ const native = Platform.OS !== 'web';
 export default function Onboarding() {
   const router = useRouter();
   const { replay } = useLocalSearchParams<{ replay?: string }>();
-  const { isSignedIn } = useAuth();
+  const { isSignedIn } = useAppIdentity();
   const insets = useSafeAreaInsets();
   const [i, setI] = useState(0);
   const fade = useRef(new Animated.Value(0)).current;

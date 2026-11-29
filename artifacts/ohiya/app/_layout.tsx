@@ -19,6 +19,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { HydrationProvider } from '@/context/HydrationContext';
 import { DutaProvider } from '@/context/DutaContext';
+import { ClerkIdentityBridge, DemoIdentityProvider, IS_DEMO_BUILD } from '@/context/AppIdentityContext';
 import { T } from '@/components/ui';
 import { palette } from '@/constants/colors';
 import { setBaseUrl } from '@workspace/api-client-react';
@@ -46,6 +47,23 @@ function RootLayoutNav() {
   );
 }
 
+function AppProviders() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <HydrationProvider>
+        <DutaProvider>
+          <GestureHandlerRootView style={{ flex: 1 }}>
+            <KeyboardProvider>
+              <StatusBar style="dark" />
+              <RootLayoutNav />
+            </KeyboardProvider>
+          </GestureHandlerRootView>
+        </DutaProvider>
+      </HydrationProvider>
+    </QueryClientProvider>
+  );
+}
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     Fredoka_300Light,
@@ -62,7 +80,7 @@ export default function RootLayout() {
 
   if (!fontsLoaded && !fontError) return null;
 
-  if (!publishableKey) {
+  if (!publishableKey && !IS_DEMO_BUILD) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', padding: 32, backgroundColor: palette.white }}>
         <T w="medium" style={{ fontSize: 22 }}>Konfigurasi login belum lengkap</T>
@@ -74,20 +92,17 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ErrorBoundary>
-        <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache} proxyUrl={proxyUrl}>
-          <QueryClientProvider client={queryClient}>
-            <HydrationProvider>
-              <DutaProvider>
-              <GestureHandlerRootView style={{ flex: 1 }}>
-                <KeyboardProvider>
-                  <StatusBar style="dark" />
-                  <RootLayoutNav />
-                </KeyboardProvider>
-              </GestureHandlerRootView>
-              </DutaProvider>
-            </HydrationProvider>
-          </QueryClientProvider>
-        </ClerkProvider>
+        {IS_DEMO_BUILD ? (
+          <DemoIdentityProvider>
+            <AppProviders />
+          </DemoIdentityProvider>
+        ) : (
+          <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache} proxyUrl={proxyUrl}>
+            <ClerkIdentityBridge>
+              <AppProviders />
+            </ClerkIdentityBridge>
+          </ClerkProvider>
+        )}
       </ErrorBoundary>
     </SafeAreaProvider>
   );

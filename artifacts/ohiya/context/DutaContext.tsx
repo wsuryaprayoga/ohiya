@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { AppState, Platform } from 'react-native';
-import { useAuth } from '@clerk/expo';
 import { useQueryClient } from '@tanstack/react-query';
+import { useAppIdentity } from '@/context/AppIdentityContext';
 import {
   setAuthTokenGetter, useGetDutaDashboard, useSimulateDutaSubscription, useUpdateDutaActivity,
   type DutaDashboard,
@@ -11,6 +11,7 @@ import { useHydration } from '@/context/HydrationContext';
 type Months = 3 | 6 | 12;
 interface DutaContextValue {
   dashboard: DutaDashboard | undefined;
+  isDemo: boolean;
   months: Months;
   setMonths: (months: Months) => void;
   isLoading: boolean;
@@ -40,7 +41,7 @@ function localLatestDate(timestamps: number[]): string | null {
 }
 
 export function DutaProvider({ children }: { children: React.ReactNode }) {
-  const { userId, isSignedIn, getToken } = useAuth();
+  const { userId, isSignedIn, getToken, isDemo } = useAppIdentity();
   const { entries, status } = useHydration();
   const queryClient = useQueryClient();
   const [months, setMonths] = useState<Months>(6);
@@ -49,16 +50,16 @@ export function DutaProvider({ children }: { children: React.ReactNode }) {
 
   // Web uses same-origin Clerk cookies. Only native clients need bearer tokens.
   useLayoutEffect(() => {
-    setAuthTokenGetter(Platform.OS !== 'web' && isSignedIn ? () => getToken() : null);
+    setAuthTokenGetter(Platform.OS !== 'web' && !isDemo && isSignedIn ? () => getToken() : null);
     return () => setAuthTokenGetter(null);
-  }, [getToken, isSignedIn, userId]);
+  }, [getToken, isDemo, isSignedIn, userId]);
 
   useEffect(() => () => {
     queryClient.removeQueries({ queryKey: ['duta', userId] });
   }, [queryClient, userId]);
 
   const query = useGetDutaDashboard({ months }, {
-    query: { queryKey: ['duta', userId, 'dashboard', months], enabled: Boolean(isSignedIn && userId), retry: 1, staleTime: 30_000 },
+    query: { queryKey: ['duta', userId, 'dashboard', months], enabled: Boolean(!isDemo && isSignedIn && userId), retry: 1, staleTime: 30_000 },
   });
   const subscription = useSimulateDutaSubscription();
   const activity = useUpdateDutaActivity();
@@ -77,6 +78,7 @@ export function DutaProvider({ children }: { children: React.ReactNode }) {
   }, [userId, sharing, status, lastLoggedDate, syncRetry, updateActivity]);
 
   useEffect(() => {
+    if (isDemo) return;
     const listener = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         void queryClient.invalidateQueries({ queryKey: ['duta', userId] });
@@ -84,9 +86,10 @@ export function DutaProvider({ children }: { children: React.ReactNode }) {
       }
     });
     return () => listener.remove();
-  }, [queryClient, userId]);
+  }, [isDemo, queryClient, userId]);
 
   const simulate = useCallback(async (referralCode: string) => {
+    if (isDemo) throw new Error('Data Duta hanya tersedia saat login aktif.');
     try {
       await subscription.mutateAsync({
         data: { referralCode: referralCode.trim(), consentActivity: true, simulationAcknowledged: true },
@@ -96,12 +99,12 @@ export function DutaProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       throw new Error(errorMessage(error));
     }
-  }, [subscription.mutateAsync, queryClient, userId]);
+  }, [isDemo, subscription.mutateAsync, queryClient, userId]);
 
   return (
     <Context.Provider value={{
-      dashboard: isSignedIn ? query.data : undefined, months, setMonths,
-      isLoading: query.isLoading, error: query.isError ? errorMessage(query.error) : null,
+      dashboard: !isDemo && isSignedIn ? query.data : undefined, isDemo, months, setMonths,
+      isLoading: !isDemo && query.isLoading, error: !isDemo && query.isError ? errorMessage(query.error) : null,
       refetch: () => { void query.refetch(); setSyncRetry((n) => n + 1); },
       simulate, isSimulating: subscription.isPending,
       activitySyncError: userId !== null && syncFailureFor === userId,

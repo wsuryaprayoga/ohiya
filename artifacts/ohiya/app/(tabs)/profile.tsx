@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
-import { useAuth, useUser } from '@clerk/expo';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAppIdentity } from '@/context/AppIdentityContext';
 import * as StoreReview from 'expo-store-review';
 import {
   getGetAnalyticsConsentQueryKey,
@@ -83,8 +83,7 @@ function Stepper({ value, onChange, min, max, step = 1, suffix }: { value: numbe
 export default function Profile() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { signOut, userId } = useAuth();
-  const { user } = useUser();
+  const { signOut, userId, user, isDemo } = useAppIdentity();
   const { status, entries, settings, updateSettings, clearEntries } = useHydration();
   const queryClient = useQueryClient();
   const tap = useHaptic();
@@ -99,7 +98,7 @@ export default function Profile() {
   const analyticsConsent = useGetAnalyticsConsent({
     query: {
       queryKey: consentQueryKey,
-      enabled: Boolean(userId),
+      enabled: Boolean(!isDemo && userId),
       staleTime: 5 * 60 * 1000,
       refetchOnWindowFocus: false,
     },
@@ -133,6 +132,10 @@ export default function Profile() {
     return ok;
   };
   const setAnalyticsConsent = (enabled: boolean) => {
+    if (isDemo) {
+      toast.show('Analitik tidak dikirim pada mode demo.');
+      return;
+    }
     if (enabled) {
       if (!canEnableAnalytics) {
         toast.show('Konfirmasi usia 18 tahun ke atas untuk mengaktifkan analitik.', 'err');
@@ -307,7 +310,9 @@ export default function Profile() {
           <Row
             testID="analytics-consent"
             label="Analitik agregat (opsional)"
-            sub={analyticsConsent.isError
+            sub={isDemo
+              ? 'Analitik tidak dikirim pada mode demo.'
+              : analyticsConsent.isError
               ? 'Status persetujuan tidak dapat dimuat.'
               : analyticsConsent.data?.enabled && analyticsConsent.data.noticeVersion !== ANALYTICS_NOTICE_VERSION
                 ? 'Kebijakan berubah; matikan lalu aktifkan kembali untuk menyetujui versi terbaru.'
@@ -316,7 +321,7 @@ export default function Profile() {
               <SettingSwitch
                 testID="analytics-consent-toggle"
                 value={analyticsConsent.data?.enabled === true}
-                disabled={analyticsBusy || analyticsConsent.isError || (!analyticsConsent.data?.enabled && !canEnableAnalytics)}
+                disabled={isDemo || analyticsBusy || analyticsConsent.isError || (!analyticsConsent.data?.enabled && !canEnableAnalytics)}
                 onValueChange={setAnalyticsConsent}
               />
             }

@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Platform, Share, StyleSheet, TextInput, View } from 'react-native';
-import { useUser } from '@clerk/expo';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts, palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
 import { useDuta } from '@/context/DutaContext';
+import { useAppIdentity } from '@/context/AppIdentityContext';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import { DutaChart, monthLabel } from '@/components/DutaChart';
 import { DutaCrown } from '@/components/DutaCrown';
@@ -22,7 +22,7 @@ function fmtDate(iso: string | null) {
 
 export default function DutaScreen() {
   const insets = useSafeAreaInsets();
-  const { user } = useUser();
+  const { user } = useAppIdentity();
   const { settings } = useHydration();
   const duta = useDuta();
   const { dashboard: d, months, setMonths } = duta;
@@ -88,7 +88,14 @@ export default function DutaScreen() {
         <T w="light" style={{ fontSize: 14, color: palette.gray }}>Program Duta</T>
         <T w="medium" style={styles.title} numberOfLines={2}>{name}</T>
 
-        {duta.isLoading && !d ? (
+        {duta.isDemo ? (
+          <View style={styles.errorCard}>
+            <T w="medium" style={{ fontSize: 17, color: palette.navy }}>Mode demo</T>
+            <T style={{ fontSize: 13, color: palette.gray, marginTop: 6, lineHeight: 19 }}>
+              Data Program Duta memerlukan login aktif dan tidak dimuat pada APK demo.
+            </T>
+          </View>
+        ) : duta.isLoading && !d ? (
           <View style={{ gap: 14, marginTop: 16 }}>
             <Skeleton style={{ height: 150, borderRadius: 22 }} />
             <View style={{ flexDirection: 'row', gap: 12 }}>

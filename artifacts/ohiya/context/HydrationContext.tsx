@@ -1,9 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useAuth } from '@clerk/expo';
 import { useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { useAppIdentity } from '@/context/AppIdentityContext';
 import {
   getGetAnalyticsConsentQueryKey,
   useGetAnalyticsConsent,
@@ -53,7 +53,7 @@ function appPlatform(): 'ios' | 'android' | 'web' {
 }
 
 export function HydrationProvider({ children }: { children: React.ReactNode }) {
-  const { isLoaded, userId } = useAuth();
+  const { isLoaded, userId, isDemo } = useAppIdentity();
   const queryClient = useQueryClient();
   const [data, setData] = useState<UserData>(EMPTY);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
@@ -67,7 +67,7 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
   const analyticsConsentKey = [...getGetAnalyticsConsentQueryKey(), userId ?? 'signed-out'];
   const analyticsConsent = useGetAnalyticsConsent({
     query: {
-      enabled: Boolean(userId && isLoaded && status === 'ready' && loadedFor === userId),
+      enabled: Boolean(!isDemo && userId && isLoaded && status === 'ready' && loadedFor === userId),
       queryKey: analyticsConsentKey,
       staleTime: 5 * 60 * 1000,
       refetchOnWindowFocus: false,
@@ -78,13 +78,13 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
   });
 
   useEffect(() => {
-    if (!isLoaded || !userId) return;
+    if (isDemo || !isLoaded || !userId) return;
     void queryClient.invalidateQueries({ queryKey: getGetAnalyticsConsentQueryKey() });
-  }, [isLoaded, userId, queryClient]);
+  }, [isDemo, isLoaded, userId, queryClient]);
 
   useEffect(() => {
     const consent = analyticsConsent.data;
-    if (!consent?.enabled) {
+    if (isDemo || !consent?.enabled) {
       lastAnalyticsSnapshot.current = null;
       return;
     }
@@ -139,6 +139,7 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
     data.entries,
     data.settings.age,
     data.settings.dailyTargetMl,
+    isDemo,
     loadedFor,
     recordAnalyticsEvents,
     status,

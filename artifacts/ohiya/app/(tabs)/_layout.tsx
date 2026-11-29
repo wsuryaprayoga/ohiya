@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
-import { useAuth } from '@clerk/expo';
+import { useAppIdentity } from '@/context/AppIdentityContext';
 import { Image } from 'expo-image';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Redirect, Tabs, useRouter } from 'expo-router';
@@ -77,7 +77,7 @@ function ClassicTabLayout() {
 }
 
 export default function TabLayout() {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useAppIdentity();
   if (!isLoaded) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.white }}>
