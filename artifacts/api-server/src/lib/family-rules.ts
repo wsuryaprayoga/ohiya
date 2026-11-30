@@ -27,8 +27,11 @@ export function validFamilyDays(days: { date: string; totalMl?: number; lastDrin
       const timestamp = d.lastDrinkAt instanceof Date ? d.lastDrinkAt.getTime() : Date.parse(d.lastDrinkAt);
       if (!Number.isFinite(timestamp)) return false;
       const canonical = d.lastDrinkAt instanceof Date || new Date(timestamp).toISOString() === d.lastDrinkAt;
+      // The day is local to the owner. Allow UTC offsets -12..+14 without collecting location/time zone.
+      const midnight = Date.parse(`${d.date}T00:00:00Z`);
       return canonical &&
         (d.totalMl == null || d.totalMl > 0) &&
+        timestamp >= midnight - 14 * 3_600_000 && timestamp < midnight + 36 * 3_600_000 &&
         timestamp <= now.getTime() + 15 * 60_000 &&
         timestamp >= now.getTime() - (FAMILY_RETENTION_DAYS + 2) * 86_400_000;
     });

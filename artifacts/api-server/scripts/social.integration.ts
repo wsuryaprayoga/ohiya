@@ -41,7 +41,8 @@ test("Family consent, ownership, zero-day replacement, revocation, races and sim
     await assert.rejects(performFamilyAction(a, { action: "set_sharing", enabled: true }), failStatus(400));
     let aa = await performFamilyAction(a, { action: "set_sharing", enabled: true, consentAcknowledged: true });
     let bb = await getFamilyDashboard(b);
-    await syncFamilyProgress(a, { consentToken: aa.consentToken!, revision: aa.revision, days: [{ date: today, totalMl: 1200, targetMl: 2600, lastDrinkAt: now.toISOString() }] });
+    await assert.rejects(syncFamilyProgress(a, { consentToken: aa.consentToken!, revision: aa.revision, days: [{ date: today, totalMl: 1200, targetMl: 2600, lastDrinkAt: now }] }), failStatus(403));
+    await syncFamilyProgress(a, { consentToken: aa.consentToken!, revision: aa.revision, days: [{ date: today, totalMl: 1200, targetMl: 2600, lastDrinkAt: null }] });
     assert.equal((await getFamilyDashboard(b)).connections[0].days.length, 0, "other party must opt in");
     bb = await performFamilyAction(b, { action: "set_sharing", enabled: true, consentAcknowledged: true });
     assert.deepEqual(bb.connections[0].days, [{ date: today, totalMl: 1200, targetMl: 2600, lastDrinkAt: null }]);
@@ -52,10 +53,12 @@ test("Family consent, ownership, zero-day replacement, revocation, races and sim
     aa = await performFamilyAction(a, { action: "set_last_drink_consent", enabled: true, consentAcknowledged: true });
     assert.equal((await getFamilyDashboard(b)).connections[0].days[0].lastDrinkAt, null, "one party's new consent must not expose time");
     bb = await performFamilyAction(b, { action: "set_last_drink_consent", enabled: true, consentAcknowledged: true });
+    await syncFamilyProgress(a, { consentToken: aa.consentToken!, revision: aa.revision, days: [{ date: today, totalMl: 1200, targetMl: 2600, lastDrinkAt: now }] });
+    bb = await getFamilyDashboard(b);
     assert.equal(bb.connections[0].days[0].lastDrinkAt, now.toISOString(), "mutual latest-time consent exposes only the timestamp");
     await assert.rejects(syncFamilyProgress(a, { consentToken: oldConsentToken, revision: aa.revision, days: [] }), failStatus(403));
     aa = await getFamilyDashboard(a);
-    const snapshot = { consentToken: aa.consentToken!, revision: aa.revision, days: [{ date: today, totalMl: 0, targetMl: 2600 }] };
+    const snapshot = { consentToken: aa.consentToken!, revision: aa.revision, days: [{ date: today, totalMl: 0, targetMl: 2600, lastDrinkAt: null }] };
     const races = await Promise.allSettled([syncFamilyProgress(a, snapshot), syncFamilyProgress(a, snapshot)]);
     assert.equal(races.filter((r) => r.status === "fulfilled").length, 1, "optimistic snapshot revision");
     assert.equal((await getFamilyDashboard(b)).connections[0].days[0].totalMl, 0, "deletion replaces totals, never additive");
@@ -67,7 +70,14 @@ test("Family consent, ownership, zero-day replacement, revocation, races and sim
     const ticketId = randomUUID();
     globalThis.fetch = async (input, init) => {
       const url = String(input);
-      if (url.endsWith("/push/send")) return new Response(JSON.stringify({ data: [{ status: "ok", id: ticketId }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+      if (url.endsWith("/push/send")) {
+        const payload = JSON.parse(String(init?.body));
+        assert.equal(payload.sound, "default");
+        assert.equal(payload.channelId, "family-nudges");
+        assert.deepEqual(payload.data, { type: "family-nudge" });
+        assert.equal(/totalMl|lastDrinkAt|targetMl|username|sugar|drinkType/.test(String(init?.body)), false, "push payload must not leak hydration data");
+        return new Response(JSON.stringify({ data: { status: "ok", id: ticketId } }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
       if (url.endsWith("/push/getReceipts")) return new Response(JSON.stringify({ data: { [ticketId]: { status: "error", details: { error: "DeviceNotRegistered" } } } }), { status: 200, headers: { "Content-Type": "application/json" } });
       return originalFetch(input, init);
     };
@@ -84,6 +94,7 @@ test("Family consent, ownership, zero-day replacement, revocation, races and sim
     } finally {
       globalThis.fetch = originalFetch;
     }
+    await setFamilyPushDevice(b, true, token);
     assert.equal((await performFamilyAction(b, { action: "read_reminders" })).reminders[0].read, true);
     await assert.rejects(performFamilyAction(a, { action: "remind", connectionId }), failStatus(429));
     const stale = await getFamilyDashboard(a);
@@ -94,7 +105,7 @@ test("Family consent, ownership, zero-day replacement, revocation, races and sim
     aa = await performFamilyAction(a, { action: "set_sharing", enabled: true, consentAcknowledged: true });
     assert.notEqual(aa.consentToken, stale.consentToken);
     await assert.rejects(performFamilyAction(a, { action: "remind", connectionId }), failStatus(429), "consent toggle cannot bypass rate limit");
-    await syncFamilyProgress(b, { consentToken: bb.consentToken!, revision: bb.revision, days: [{ date: old, totalMl: 150, targetMl: 2500 }] });
+    await syncFamilyProgress(b, { consentToken: bb.consentToken!, revision: bb.revision, days: [{ date: old, totalMl: 150, targetMl: 2500, lastDrinkAt: null }] });
     await performFamilyAction(a, { action: "disconnect", connectionId });
     assert.equal((await getFamilyDashboard(b)).connections.length, 0);
     assert.equal((await getFamilyDashboard(b)).reminders.length, 0);
@@ -107,6 +118,31 @@ test("Family consent, ownership, zero-day replacement, revocation, races and sim
     state = await performFamilyAction(b, { action: "request", username: names[2] });
     await performFamilyAction(b, { action: "cancel", connectionId: state.connections[0].id });
     assert.equal((await getFamilyDashboard(c)).connections.length, 0);
+
+    // A separate accepted pair exercises network and credential failures without any real delivery.
+    state = await performFamilyAction(c, { action: "request", username: names[0] });
+    const secondConnection = state.connections[0].id;
+    await performFamilyAction(a, { action: "accept", connectionId: secondConnection });
+    await performFamilyAction(c, { action: "set_sharing", enabled: true, consentAcknowledged: true });
+    await setFamilyPushDevice(a, true, `ExpoPushToken[fixture_a${suffix}]`);
+    globalThis.fetch = async () => { throw new Error("synthetic offline"); };
+    try {
+      await assert.rejects(performFamilyAction(c, { action: "remind", connectionId: secondConnection }), failStatus(503));
+      assert.equal((await getFamilyDashboard(a)).reminders[0].pushStatus, "failed");
+    } finally { globalThis.fetch = originalFetch; }
+    // Sending failure is not retried automatically and cannot bypass the per-pair limit.
+    await assert.rejects(performFamilyAction(c, { action: "remind", connectionId: secondConnection }), failStatus(429));
+    await db.insert(familyActionEvents).values(Array.from({ length: 10 }, (_, i) => ({
+      userId: a, peerId: `synthetic_other_${i}`, kind: "remind" as const,
+    })));
+    await setFamilyPushDevice(c, true, `ExpoPushToken[fixture_c${suffix}]`);
+    await assert.rejects(performFamilyAction(a, { action: "remind", connectionId: secondConnection }), failStatus(429), "ten sends per hour across recipients");
+    const safeDashboard = JSON.stringify(await getFamilyDashboard(a));
+    assert.equal(safeDashboard.includes("ExpoPushToken["), false, "tokens never appear in dashboard responses");
+    await setFamilyPushDevice(a, false);
+    assert.equal((await db.select().from(familyPushDevices).where(eq(familyPushDevices.userId, a))).length, 0, "disable/logout removes tokens");
+    await setFamilyPushDevice(c, false);
+    await performFamilyAction(a, { action: "disconnect", connectionId: secondConnection });
 
     // Synthetic referral subscriptions: direct month1 10k, month2 5k, level2 2k.
     for (const [id, sponsor] of [[a, null], [b, a], [c, b], [d, c], [e, null]] as const)

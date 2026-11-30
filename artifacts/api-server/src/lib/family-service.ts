@@ -28,6 +28,21 @@ async function cleanup(tx: Tx) {
   await tx.delete(familyActionEvents).where(lt(familyActionEvents.createdAt, new Date(Date.now() - 86400000)));
   await tx.delete(familyPushReceipts).where(lt(familyPushReceipts.createdAt, new Date(Date.now() - 86400000)));
 }
+async function clearUnneededLastDrinkTimes(tx: Tx) {
+  await tx.execute(sql`
+    update family_days as d set last_drink_at = null
+    where d.last_drink_at is not null and not exists (
+      select 1 from family_profiles as owner
+      join family_connections as c on (c.low_user_id = owner.user_id or c.high_user_id = owner.user_id)
+      join family_profiles as peer on peer.user_id =
+        case when c.low_user_id = owner.user_id then c.high_user_id else c.low_user_id end
+      where owner.user_id = d.user_id and c.status = 'accepted'
+        and owner.sharing_enabled and peer.sharing_enabled
+        and owner.last_drink_consent_version = ${FAMILY_LAST_DRINK_CONSENT_VERSION}
+        and peer.last_drink_consent_version = ${FAMILY_LAST_DRINK_CONSENT_VERSION}
+    )
+  `);
+}
 export async function purgeExpiredFamilyData() {
   await db.transaction(async (tx) => { await lock(tx); await cleanup(tx); });
 }
@@ -134,8 +149,15 @@ export async function performFamilyAction(userId: string, data: FamilyActionInpu
         }).where(eq(familyProfiles.userId, userId));
         await tx.delete(familyDays).where(eq(familyDays.userId, userId));
       }
-      if (!data.enabled) await tx.delete(familyReminders)
-        .where(or(eq(familyReminders.senderId, userId), eq(familyReminders.recipientId, userId)));
+      if (!data.enabled) {
+        await tx.delete(familyReminders)
+          .where(or(eq(familyReminders.senderId, userId), eq(familyReminders.recipientId, userId)));
+        const devices = await tx.select({ token: familyPushDevices.expoPushToken }).from(familyPushDevices)
+          .where(eq(familyPushDevices.userId, userId));
+        if (devices.length) await tx.delete(familyPushReceipts)
+          .where(inArray(familyPushReceipts.expoPushToken, devices.map((d) => d.token)));
+        await tx.delete(familyPushDevices).where(eq(familyPushDevices.userId, userId));
+      }
     } else if (data.action === "set_last_drink_consent") {
       if (typeof data.enabled !== "boolean" || (data.enabled && data.consentAcknowledged !== true))
         throw new DomainError(400, "Konfirmasi persetujuan waktu minum terakhir diperlukan.");
@@ -202,6 +224,9 @@ export async function performFamilyAction(userId: string, data: FamilyActionInpu
         nudge = { id: created.id, eventId };
       }
     }
+    if (["set_sharing", "set_last_drink_consent", "disconnect"].includes(data.action)) {
+      await clearUnneededLastDrinkTimes(tx);
+    }
     return { dashboard: await dashboard(tx, userId), nudge };
   });
   if (outcome.nudge) {
@@ -229,10 +254,19 @@ export async function syncFamilyProgress(userId: string, data: FamilyProgressInp
     const [accepted] = await tx.select({ id: familyConnections.id }).from(familyConnections)
       .where(and(ownConnections(userId), eq(familyConnections.status, "accepted"))).limit(1);
     if (!accepted) throw new DomainError(403, "Belum ada koneksi yang diterima.");
+    const acceptedLinks = await tx.select().from(familyConnections)
+      .where(and(ownConnections(userId), eq(familyConnections.status, "accepted")));
+    const peerIds = acceptedLinks.map((c) => c.lowUserId === userId ? c.highUserId : c.lowUserId);
+    const [consentingPeer] = peerIds.length ? await tx.select({ id: familyProfiles.userId }).from(familyProfiles)
+      .where(and(inArray(familyProfiles.userId, peerIds), eq(familyProfiles.sharingEnabled, true),
+        eq(familyProfiles.lastDrinkConsentVersion, FAMILY_LAST_DRINK_CONSENT_VERSION))).limit(1) : [];
+    const publishTime = self.lastDrinkConsentVersion === FAMILY_LAST_DRINK_CONSENT_VERSION && Boolean(consentingPeer);
+    if (!publishTime && data.days.some((d) => d.lastDrinkAt != null))
+      throw new DomainError(403, "Waktu minum terakhir memerlukan persetujuan baru dari kedua pihak.");
     await cleanup(tx);
     await tx.delete(familyDays).where(eq(familyDays.userId, userId));
     if (data.days.length) await tx.insert(familyDays).values(data.days.map((d) => ({
-      ...d, lastDrinkAt: self.lastDrinkConsentVersion === FAMILY_LAST_DRINK_CONSENT_VERSION ? d.lastDrinkAt : null,
+      ...d, lastDrinkAt: publishTime ? (d.lastDrinkAt instanceof Date ? d.lastDrinkAt : d.lastDrinkAt ? new Date(d.lastDrinkAt) : null) : null,
       userId,
     })));
     await tx.update(familyProfiles).set({ revision: self.revision + 1, syncedAt: new Date() }).where(eq(familyProfiles.userId, userId));

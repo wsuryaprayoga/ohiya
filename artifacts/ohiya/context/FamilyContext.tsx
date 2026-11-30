@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -9,7 +10,7 @@ import {
 import { useAppIdentity } from '@/context/AppIdentityContext';
 import { useHydration } from '@/context/HydrationContext';
 import { dateKey, startOfDay, targetForDay } from '@/lib/hydration';
-import { requestFamilyPushToken } from '@/lib/family-notifications';
+import { familyNotificationPermissionGranted, requestFamilyPushToken } from '@/lib/family-notifications';
 import {
   buildFamilyDays, createDemoFamily, DemoFamilyState, demoFamilyReduce, FDay, snapshotSignature,
 } from '@/lib/family';
@@ -39,6 +40,7 @@ interface FamilyCtx {
 const Ctx = createContext<FamilyCtx | null>(null);
 const DEMO_KEY = 'ohiya:demo:family:v2';
 const OLD_DEMO_KEY = 'ohiya:demo:family:v1';
+const pushOptInKey = (owner: string) => `ohiya:family-push:${owner}`;
 
 function statusOf(e: unknown): number | null {
   return e && typeof e === 'object' && 'status' in e && typeof (e as { status: unknown }).status === 'number' ? (e as { status: number }).status : null;
@@ -60,12 +62,13 @@ function migrateDemoFamily(raw: string | null, now: number): DemoFamilyState {
     if (!old.dashboard || !Array.isArray(old.dashboard.connections)) return fresh;
     const removedPresets = new Set(['budi_ayah', 'nadia_adik']);
     const connections = old.dashboard.connections
-      .filter((c) => !removedPresets.has(c.username))
+      .filter((c) => c.id !== 'demo-c2' && c.id !== 'demo-c3')
       .map((c) => ({
         ...c,
         sharingLastDrinkTime: c.username === 'rina_ibu' ? true : Boolean((c as { sharingLastDrinkTime?: boolean }).sharingLastDrinkTime),
         pushEnabled: c.username === 'rina_ibu' ? true : Boolean((c as { pushEnabled?: boolean }).pushEnabled),
-        days: c.days.map((day) => ({
+        days: (c.id === 'demo-c1' && !c.days.some((d) => d.date === dateKey(now))
+          ? fresh.dashboard.connections[0].days : c.days).map((day) => ({
           ...day,
           lastDrinkAt: day.lastDrinkAt ?? (day.date === dateKey(now) && day.totalMl > 0
             ? new Date(now - Math.min(32 * 60_000, now - startOfDay(now))).toISOString()
@@ -81,7 +84,7 @@ function migrateDemoFamily(raw: string | null, now: number): DemoFamilyState {
       dashboard: {
         ...fresh.dashboard,
         ...old.dashboard,
-        sharingLastDrinkTime: old.dashboard.sharingEnabled ? true : false,
+        sharingLastDrinkTime: old.dashboard.sharingEnabled && (old.dashboard.sharingLastDrinkTime ?? true),
         pushEnabled: false,
         connections: connections.map((c) => ({
           ...latest,
@@ -153,15 +156,15 @@ export function FamilyProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.getItem(DEMO_KEY)
       .then(async (raw) => {
         if (cancelled) return;
-        const s = migrateDemoFamily(raw, Date.now());
+        const s = migrateDemoFamily(raw ?? await AsyncStorage.getItem(OLD_DEMO_KEY), Date.now());
         await AsyncStorage.setItem(DEMO_KEY, JSON.stringify(s));
-        await AsyncStorage.removeItem(OLD_DEMO_KEY);
+        if (cancelled) return;
         demoRef.current = s;
         setDemo(s);
       })
       .catch(() => { if (!cancelled) { const s = createDemoFamily(); demoRef.current = s; setDemo(s); } });
     return () => { cancelled = true; };
-  }, [isDemo, userId]);
+  }, [isDemo, userId, today]);
 
   const myDays = useMemo(
     () => buildFamilyDays(entries, (t) => targetForDay({ settings, stepTargets }, t), Date.now()),
@@ -182,7 +185,8 @@ export function FamilyProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     if (revokedToken.current === token) return;
-    const includeLastDrinkTime = dash?.sharingLastDrinkTime === true;
+    const includeLastDrinkTime = dash?.sharingLastDrinkTime === true &&
+      dash.connections.some((c) => c.status === 'accepted' && c.sharingEnabled && c.sharingLastDrinkTime);
     const sig = snapshotSignature(token, includeLastDrinkTime
       ? myDays
       : myDays.map((d) => ({ ...d, lastDrinkAt: null })));
@@ -225,20 +229,25 @@ export function FamilyProvider({ children }: { children: React.ReactNode }) {
       })
       .finally(() => { if (inflight.current === owner) inflight.current = null; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canPublish, token, revision, myDays, syncNonce, userId, syncAsync, queryClient, dash?.sharingLastDrinkTime]);
+  }, [canPublish, token, revision, myDays, syncNonce, userId, syncAsync, queryClient, dash?.sharingLastDrinkTime, dash?.connections]);
 
   const setPushEnabled = useCallback(async (enabled: boolean): Promise<string | null> => {
     if (isDemo) return enabled ? 'Mode demo menyimulasikan nudge dan tidak mengirim push.' : null;
+    if (!userId) return 'Masuk dahulu untuk mengatur notifikasi.';
+    const owner = userId;
     if (enabled) {
       try {
         const expoPushToken = await requestFamilyPushToken();
+        if (ownerRef.current !== owner) return 'Akun berubah. Silakan aktifkan kembali pada akun yang benar.';
         await setPushMutation.mutateAsync({ data: { enabled: true, expoPushToken } });
+        await AsyncStorage.setItem(pushOptInKey(owner), 'true');
       } catch (error) {
         return error instanceof Error ? error.message : apiMessage(error, 'Push belum dapat diaktifkan.');
       }
     } else {
       try {
         await removePushMutation.mutateAsync();
+        await AsyncStorage.removeItem(pushOptInKey(owner));
       } catch (error) {
         return apiMessage(error, 'Push belum dapat dimatikan. Periksa koneksi lalu coba lagi.');
       }
@@ -246,6 +255,34 @@ export function FamilyProvider({ children }: { children: React.ReactNode }) {
     await queryClient.invalidateQueries({ queryKey: ['family', userId] });
     return null;
   }, [isDemo, setPushMutation.mutateAsync, removePushMutation.mutateAsync, queryClient, userId]);
+
+  useEffect(() => {
+    if (isDemo || !userId || !dash?.pushEnabled || Platform.OS === 'web') return;
+    const owner = userId;
+    let cancelled = false;
+    const reconcile = async (refresh: boolean) => {
+      if (await AsyncStorage.getItem(pushOptInKey(owner)) !== 'true' || cancelled || ownerRef.current !== owner) return;
+      try {
+        if (!await familyNotificationPermissionGranted()) {
+          await removePushMutation.mutateAsync();
+          await AsyncStorage.removeItem(pushOptInKey(owner));
+        } else if (refresh) {
+          // Refresh an existing opt-in only. Never prompt automatically.
+          const token = await requestFamilyPushToken();
+          if (cancelled || ownerRef.current !== owner) return;
+          await setPushMutation.mutateAsync({ data: { enabled: true, expoPushToken: token } });
+        }
+        if (!cancelled) void queryClient.invalidateQueries({ queryKey: ['family', owner] });
+      } catch {
+        // No success is claimed on failed revocation/refresh; the explicit control remains available.
+        if (!cancelled) void queryClient.invalidateQueries({ queryKey: ['family', owner] });
+      }
+    };
+    void reconcile(false);
+    const appState = AppState.addEventListener('change', (state) => { if (state === 'active') void reconcile(false); });
+    const tokenChange = Notifications.addPushTokenListener(() => { void reconcile(true); });
+    return () => { cancelled = true; appState.remove(); tokenChange.remove(); };
+  }, [isDemo, userId, dash?.pushEnabled, queryClient, removePushMutation.mutateAsync, setPushMutation.mutateAsync]);
 
   const disablePush = useCallback(async (): Promise<string | null> => {
     if (isDemo || !userId) return null;

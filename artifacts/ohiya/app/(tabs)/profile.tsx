@@ -15,7 +15,6 @@ import {
 import { ANALYTICS_NOTICE_VERSION } from '@workspace/api-zod';
 import { fonts, palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
-import { useFamily } from '@/context/FamilyContext';
 import {
   bestStreak, daysTargetMet, fmtLiters, pad, Settings, suggestedTarget, TARGET_MAX, TARGET_MIN, TARGET_STEP,
 } from '@/lib/hydration';
@@ -86,7 +85,6 @@ export default function Profile() {
   const router = useRouter();
   const { signOut, userId, user, isDemo } = useAppIdentity();
   const { status, entries, settings, updateSettings, clearEntries } = useHydration();
-  const family = useFamily();
   const queryClient = useQueryClient();
   const tap = useHaptic();
   const toast = useToast();
@@ -441,8 +439,6 @@ export default function Profile() {
         onConfirm={async () => {
           setConfirm(null);
           try {
-            const pushError = await family.disablePush();
-            if (pushError) { toast.show(pushError, 'err'); return; }
             await signOut();
             router.replace('/login');
           } catch {

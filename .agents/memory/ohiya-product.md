@@ -38,3 +38,9 @@ The user selected both demo and real accounts for the Performa, Duta, steps, and
 **Why:** The user chose “Demo dan akun sungguhan” after being told real Keluarga requires login and consent to send progress summaries to the server while detailed drink records remain local.
 
 **How to apply:** Treat family progress sharing as an explicit, revocable aggregate-only exception to device-local storage. Do not upload detailed drinks, sugar choices, location, or body data for this feature; keep demo connections separate from real accounts.
+
+The user wants Keluarga to show connected members rather than a personal achievement card, including username, today's volume, and last drink time. Nudge should notify even when the receiving app is closed.
+
+**Why:** The user explicitly requested the family-focused layout and selected “Meski aplikasi tertutup” for nudge behavior.
+
+**How to apply:** Keep detailed logs local; last drink time needs a separate, mutual, revocable opt-in. Demo has one clearly marked sample connection and local nudge simulation only; never represent demo nudges as real push delivery.

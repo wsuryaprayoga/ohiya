@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import { useAuth, useUser } from '@clerk/expo';
+import { removeFamilyPushDevices } from '@workspace/api-client-react';
 
 export const IS_DEMO_BUILD = process.env.EXPO_PUBLIC_DEMO_MODE === 'true';
 export const DEMO_USER_ID = 'demo_satria';
@@ -66,7 +67,12 @@ export function ClerkIdentityBridge({ children }: { children: React.ReactNode })
     user,
     isDemo: false,
     getToken,
-    signOut,
+    signOut: async () => {
+      // Revoke push routing while the authenticated session still exists.
+      // Do not report a successful logout if revocation failed offline.
+      await removeFamilyPushDevices();
+      await signOut();
+    },
     signInDemo: () => {},
   }), [getToken, isLoaded, isSignedIn, signOut, user, userId]);
 

@@ -46,7 +46,7 @@ router.put("/family/progress", async (req, res): Promise<void> => {
   const parsed = SyncFamilyProgressBody.extend({
     days: SyncFamilyProgressBody.shape.days.element.strict().array().max(14),
   }).strict().safeParse(req.body);
-  if (!parsed.success) { res.status(400).json({ error: "Ringkasan hanya boleh berisi tanggal, total dan target." }); return; }
+  if (!parsed.success) { res.status(400).json({ error: "Ringkasan hanya boleh berisi tanggal, total, target dan waktu minum terakhir yang disetujui." }); return; }
   await syncFamilyProgress(getAuth(req).userId!, parsed.data);
   res.sendStatus(204);
 });

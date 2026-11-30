@@ -219,7 +219,7 @@ test('demo family reducer: self, duplicate, cross request, reminder throttle', (
   assert.ok(family.demoFamilyReduce(st, { action: 'request', username: 'satria_demo' }).error);
   assert.ok(family.demoFamilyReduce(st, { action: 'request', username: 'rina_ibu' }).error);
   let r = family.demoFamilyReduce(st, { action: 'request', username: 'nadia_adik' });
-  assert.equal(r.state.dashboard.connections.find((c) => c.username === 'nadia_adik').status, 'accepted');
+  assert.equal(r.state.dashboard.connections.find((c) => c.username === 'nadia_adik').status, 'pending');
   r = family.demoFamilyReduce(st, { action: 'remind', connectionId: 'demo-c1' }, 1000);
   assert.ok(!r.error);
   assert.ok(family.demoFamilyReduce(r.state, { action: 'remind', connectionId: 'demo-c1' }, 2000).error);

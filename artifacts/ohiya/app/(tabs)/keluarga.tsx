@@ -39,6 +39,7 @@ export default function Keluarga() {
   const [consentAck, setConsentAck] = useState(false);
   const [lastDrinkConsentOpen, setLastDrinkConsentOpen] = useState(false);
   const [lastDrinkConsentAck, setLastDrinkConsentAck] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const topPad = Math.max(insets.top, Platform.OS === 'web' ? 67 : 0) + 12;
   const d = fam.dashboard;
@@ -112,6 +113,12 @@ export default function Keluarga() {
           </View>
         ) : (
           <>
+            <Press testID="family-settings" onPress={() => setSettingsOpen((open) => !open)} style={styles.settingsLink}>
+              <Feather name="sliders" size={15} color={palette.blueDeep} />
+              <T style={{ flex: 1, color: palette.blueDeep, fontSize: 12 }}>@{d.username} · Kelola berbagi & notifikasi</T>
+              <Feather name={settingsOpen ? 'chevron-up' : 'chevron-down'} size={16} color={palette.blueDeep} />
+            </Press>
+            {settingsOpen ? <>
             <View style={styles.meCard}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={styles.avatar}><T w="medium" style={{ color: palette.white, fontSize: 16 }}>{d.username.slice(0, 2).toUpperCase()}</T></View>
@@ -187,6 +194,7 @@ export default function Keluarga() {
                 </View>
               ) : null}
             </View>
+            </> : null}
 
             {unread.length > 0 || d.reminders.length > 0 ? (
               <View style={styles.card}>
@@ -420,6 +428,7 @@ const styles = StyleSheet.create({
   card: { marginTop: 12, borderWidth: 1, borderColor: palette.line, borderRadius: 18, padding: 16, backgroundColor: palette.white },
   meCard: { backgroundColor: palette.mist, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: palette.mistBorder },
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: palette.mistBorder },
+  settingsLink: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 },
   pushOn: { fontSize: 11, color: palette.blueDeep, backgroundColor: palette.mist, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4 },
   todaySummary: { flexDirection: 'row', gap: 12, marginTop: 14, padding: 12, borderRadius: 14, backgroundColor: palette.mist },
   todayVolume: { color: palette.navy, fontSize: 18, marginTop: 2 },

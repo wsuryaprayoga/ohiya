@@ -12,6 +12,10 @@ Notifications.setNotificationHandler({
   }),
 });
 
+export async function familyNotificationPermissionGranted(): Promise<boolean> {
+  return Platform.OS !== 'web' && (await Notifications.getPermissionsAsync()).granted;
+}
+
 export async function requestFamilyPushToken(): Promise<string> {
   if (Platform.OS === 'web') {
     throw new Error('Notifikasi push keluarga hanya tersedia di aplikasi Android/iOS.');

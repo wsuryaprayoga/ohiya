@@ -1,4 +1,4 @@
-import { and, count, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, count, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import {
   db, familyConnections, familyProfiles, familyPushDevices, familyPushReceipts,
   familyReminders,
@@ -54,7 +54,6 @@ async function sendExpoPush(tokens: string[]): Promise<ExpoSendResult> {
       ? "Kredensial push Android/iOS belum siap. Nudge tidak dikirim ke perangkat."
       : "Layanan push belum mengonfirmasi pengiriman. Nudge tidak dikirim ke perangkat.";
   });
-  if (invalid.length) await db.delete(familyPushDevices).where(inArray(familyPushDevices.expoPushToken, invalid));
   return { accepted, invalid, failure };
 }
 
@@ -64,7 +63,10 @@ export async function setFamilyPushDevice(userId: string, enabled: boolean, expo
   }
   if (enabled) {
     await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('ohiya-family-v1'))`);
       await tx.insert(familyProfiles).values({ userId }).onConflictDoNothing();
+      const [profile] = await tx.select().from(familyProfiles).where(eq(familyProfiles.userId, userId));
+      if (!profile.sharingEnabled) throw new DomainError(403, "Aktifkan berbagi Keluarga sebelum menerima nudge.");
       const [existing] = await tx.select({ userId: familyPushDevices.userId }).from(familyPushDevices)
         .where(eq(familyPushDevices.expoPushToken, expoPushToken!));
       const [deviceCount] = await tx.select({ value: count() }).from(familyPushDevices)
@@ -76,6 +78,7 @@ export async function setFamilyPushDevice(userId: string, enabled: boolean, expo
   } else {
     // Used by the explicit off switch and immediately before sign-out.
     await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('ohiya-family-v1'))`);
       const [profile] = await tx.select({ userId: familyProfiles.userId }).from(familyProfiles).where(eq(familyProfiles.userId, userId));
       if (!profile) return;
       const devices = await tx.select({ expoPushToken: familyPushDevices.expoPushToken }).from(familyPushDevices)
@@ -98,38 +101,44 @@ export async function removeFamilyPushDevices(userId: string) {
 
 /** Dispatch only after the reminder/abuse counter transaction committed. */
 export async function deliverFamilyNudge(senderId: string, reminderId: string) {
-  const [reminder] = await db.select().from(familyReminders).where(and(
+  // Same lock as connection/consent/token changes: a queued send cannot overtake revocation.
+  // The bounded Expo timeout limits time holding the lock. No background send retries.
+  const result = await db.transaction(async (tx) => {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('ohiya-family-v1'))`);
+  const [reminder] = await tx.select().from(familyReminders).where(and(
     eq(familyReminders.id, reminderId), eq(familyReminders.senderId, senderId),
   ));
   if (!reminder) throw new DomainError(404, "Nudge tidak tersedia.");
-  const [connection] = await db.select().from(familyConnections).where(eq(familyConnections.id, reminder.connectionId));
-  const [sender] = await db.select({ sharingEnabled: familyProfiles.sharingEnabled }).from(familyProfiles)
+  const [connection] = await tx.select().from(familyConnections).where(eq(familyConnections.id, reminder.connectionId));
+  const [sender] = await tx.select({ sharingEnabled: familyProfiles.sharingEnabled }).from(familyProfiles)
     .where(eq(familyProfiles.userId, senderId));
-  const [recipient] = await db.select({ sharingEnabled: familyProfiles.sharingEnabled }).from(familyProfiles)
+  const [recipient] = await tx.select({ sharingEnabled: familyProfiles.sharingEnabled }).from(familyProfiles)
     .where(eq(familyProfiles.userId, reminder.recipientId));
   if (!connection || connection.status !== "accepted" || !sender?.sharingEnabled || !recipient?.sharingEnabled) {
-    await db.delete(familyReminders).where(eq(familyReminders.id, reminderId));
+    await tx.delete(familyReminders).where(eq(familyReminders.id, reminderId));
     throw new DomainError(403, "Koneksi atau persetujuan berubah. Nudge tidak dikirim.");
   }
-  const devices = await db.select({ token: familyPushDevices.expoPushToken }).from(familyPushDevices)
+  const devices = await tx.select({ token: familyPushDevices.expoPushToken }).from(familyPushDevices)
     .where(eq(familyPushDevices.userId, reminder.recipientId));
   if (!devices.length) {
-    await db.delete(familyReminders).where(eq(familyReminders.id, reminderId));
+    await tx.delete(familyReminders).where(eq(familyReminders.id, reminderId));
     throw new DomainError(409, "Penerima belum mengaktifkan notifikasi di perangkat. Nudge tidak dikirim.");
   }
   const result = await sendExpoPush(devices.map((device) => device.token));
+  if (result.invalid.length) await tx.delete(familyPushDevices).where(inArray(familyPushDevices.expoPushToken, result.invalid));
   if (result.accepted.length) {
-    await db.transaction(async (tx) => {
       await tx.insert(familyPushReceipts).values(result.accepted.map((ticket) => ({
         ticketId: ticket.ticketId, expoPushToken: ticket.token, reminderId,
       }))).onConflictDoNothing();
       if (result.failure) await tx.update(familyReminders).set({ pushStatus: "failed" })
         .where(eq(familyReminders.id, reminderId));
-    });
-    return { status: result.failure ? "partial" as const : "queued" as const };
+    return { status: result.failure ? "partial" as const : "queued" as const, failure: undefined };
   }
-  await db.update(familyReminders).set({ pushStatus: "failed" }).where(eq(familyReminders.id, reminderId));
-  throw new DomainError(503, result.failure ?? "Tidak ada perangkat yang menerima nudge. Periksa pengaturan push.");
+  await tx.update(familyReminders).set({ pushStatus: "failed" }).where(eq(familyReminders.id, reminderId));
+  return { status: "failed" as const, failure: result.failure ?? "Tidak ada perangkat yang menerima nudge. Periksa pengaturan push." };
+  });
+  if (result.failure) throw new DomainError(503, result.failure);
+  return result;
 }
 
 /** Expo receipts arrive asynchronously; prune revoked/uninstalled devices without logging their tokens. */
