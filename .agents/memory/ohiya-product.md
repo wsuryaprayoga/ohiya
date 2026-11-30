@@ -32,3 +32,9 @@ The APK demo uses Satria without real Google login; the Google button is a mocku
 **Why:** The user approved bypassing login for the APK demo only and explicitly requested Duta UI on that account.
 
 **How to apply:** Preserve real authentication in normal builds and the admin dashboard. Label example Duta data clearly and never send demo membership, referral, or activity writes to the server.
+
+The user selected both demo and real accounts for the Performa, Duta, steps, and Keluarga iteration. Keluarga connects family or friends by username and mutual approval to share daily and weekly hydration progress.
+
+**Why:** The user chose “Demo dan akun sungguhan” after being told real Keluarga requires login and consent to send progress summaries to the server while detailed drink records remain local.
+
+**How to apply:** Treat family progress sharing as an explicit, revocable aggregate-only exception to device-local storage. Do not upload detailed drinks, sugar choices, location, or body data for this feature; keep demo connections separate from real accounts.
