@@ -33,6 +33,12 @@ The APK demo and Replit web preview use Satria without real Google login; the Re
 
 **How to apply:** Keep demo mode limited to the APK demo profile and Replit development preview; preserve real authentication in normal builds and the admin dashboard. Label example Duta data clearly and never send demo membership, referral, or activity writes to the server.
 
+For demo UI, omit the explanatory Duta and Keluarga banners and sample-username hint; retain labels attached to simulated commissions or transactions.
+
+**Why:** The user said demo accounts do not need the three explanatory notices shown in the preview.
+
+**How to apply:** Keep the demo screens uncluttered without hiding whether financial amounts are simulated.
+
 The user selected both demo and real accounts for the Performa, Duta, steps, and Keluarga iteration. Keluarga connects family or friends by username and mutual approval to share daily and weekly hydration progress.
 
 **Why:** The user chose “Demo dan akun sungguhan” after being told real Keluarga requires login and consent to send progress summaries to the server while detailed drink records remain local.
