@@ -13,6 +13,7 @@ import {
 import { HydrationCircle } from '@/components/HydrationCircle';
 import { LogSheet } from '@/components/LogSheet';
 import { WeatherHeader } from '@/components/WeatherHeader';
+import { StepsCard, StepsCompact } from '@/components/StepsCard';
 import { Dialog, DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, PrimaryButton, StorageBanner, T, Toast, useToast } from '@/components/ui';
 
 function relLabel(t: number) {
@@ -35,18 +36,18 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAppIdentity();
-  const { status, entries, settings, updateSettings } = useHydration();
+  const { status, entries, settings, updateSettings, todayTarget, targetFor } = useHydration();
   const [sheet, setSheet] = useState<{ open: boolean; type: DrinkType }>({ open: false, type: 'water' });
   const [info, setInfo] = useState<null | 'reminder'>(null);
   const toast = useToast();
 
   const today = startOfDay(Date.now());
   const consumed = useMemo(() => totalBetween(entries, today, addDays(today, 1)), [entries, today]);
-  const streak = useMemo(() => currentStreak(entries, settings.dailyTargetMl), [entries, settings.dailyTargetMl]);
+  const streak = useMemo(() => currentStreak(entries, targetFor), [entries, targetFor]);
   const last = useMemo(() => entries.reduce<(typeof entries)[number] | null>((a, e) => (!a || e.timestamp > a.timestamp ? e : a), null), [entries]);
   const next = nextReminder(settings.reminder);
   const name = settings.displayName || user?.firstName || 'Teman';
-  const remaining = Math.max(0, settings.dailyTargetMl - consumed);
+  const remaining = Math.max(0, todayTarget - consumed);
 
   const topPad = Math.max(insets.top, Platform.OS === 'web' ? 67 : 0) + 12;
 
@@ -87,10 +88,11 @@ export default function Home() {
           </View>
         </View>
 
-        <WeatherHeader name={name} date={fmtLongDate(Date.now())} />
+        <WeatherHeader name={name} date={fmtLongDate(Date.now())} belowLocation={<StepsCompact />} />
+        <StepsCard onToast={(m, ok) => toast.show(m, ok ? 'ok' : 'err')} />
 
         <View style={{ marginTop: 18 }}>
-          <HydrationCircle consumedMl={consumed} targetMl={settings.dailyTargetMl} />
+          <HydrationCircle consumedMl={consumed} targetMl={todayTarget} />
         </View>
         <T style={styles.remaining}>
           {consumed === 0

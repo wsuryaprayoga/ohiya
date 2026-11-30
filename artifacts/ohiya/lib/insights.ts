@@ -25,20 +25,25 @@ export interface WeeklyInsight {
   composition: { type: DrinkType; label: string; ml: number; share: number }[];
   topDrink: { label: string; share: number; ml: number } | null;
   daysMet: number;
+  /** Average of the actual per-day targets over elapsed days (date-aware). */
+  avgTarget: number;
   recommendations: string[];
 }
 
-function scoreFor(entries: HydrationEntry[], from: number, days: number, target: number) {
+export type TargetInput = number | ((dayStart: number) => number);
+const tgtOf = (t: TargetInput, d: number) => (typeof t === 'function' ? t(d) : t);
+
+function scoreFor(entries: HydrationEntry[], from: number, days: number, target: TargetInput) {
   if (!entries.some((e) => e.timestamp >= from && e.timestamp < addDays(from, days))) return null;
   let s = 0;
   for (let i = 0; i < days; i++) {
     const d = addDays(from, i);
-    s += Math.min(1, totalBetween(entries, d, addDays(d, 1)) / target);
+    s += Math.min(1, totalBetween(entries, d, addDays(d, 1)) / tgtOf(target, d));
   }
   return Math.round((s / days) * 100);
 }
 
-export function weeklyInsight(all: HydrationEntry[], target: number, weekStart: 0 | 1, anchor = Date.now()): WeeklyInsight {
+export function weeklyInsight(all: HydrationEntry[], targetInput: TargetInput, weekStart: 0 | 1, anchor = Date.now()): WeeklyInsight {
   const from = startOfWeek(anchor, weekStart);
   const to = addDays(from, 7);
   const today = startOfDay(Date.now());
@@ -46,8 +51,11 @@ export function weeklyInsight(all: HydrationEntry[], target: number, weekStart: 
   const entries = all.filter((e) => e.timestamp >= from && e.timestamp < to).sort((a, b) => a.timestamp - b.timestamp);
   const total = entries.reduce((s, e) => s + e.amountMl, 0);
   const days = Math.max(1, daysElapsed);
-  const score = daysElapsed ? scoreFor(all, from, days, target) : null;
-  const prevScore = scoreFor(all, addDays(from, -7), 7, target);
+  const score = daysElapsed ? scoreFor(all, from, days, targetInput) : null;
+  const prevScore = scoreFor(all, addDays(from, -7), 7, targetInput);
+  let targetSum = 0;
+  for (let i = 0; i < days; i++) targetSum += tgtOf(targetInput, addDays(from, i));
+  const target = Math.round(targetSum / days);
 
   const bucketCount: Record<TimeBucket, number> = { Pagi: 0, Siang: 0, Sore: 0, Malam: 0 };
   entries.forEach((e) => bucketCount[bucketOf(e.timestamp)]++);
@@ -74,7 +82,7 @@ export function weeklyInsight(all: HydrationEntry[], target: number, weekStart: 
   let daysMet = 0;
   for (let i = 0; i < days; i++) {
     const d = addDays(from, i);
-    if (totalBetween(all, d, addDays(d, 1)) >= target) daysMet++;
+    if (totalBetween(all, d, addDays(d, 1)) >= tgtOf(targetInput, d)) daysMet++;
   }
 
   const avgServing = entries.length ? Math.round(total / entries.length) : null;
@@ -97,6 +105,6 @@ export function weeklyInsight(all: HydrationEntry[], target: number, weekStart: 
   }
   return {
     from, to, entries, score, prevScore, avgDaily, daysElapsed, avgServing, commonBucket, bucketShare,
-    longestGap, composition, topDrink, daysMet, recommendations: recs.slice(0, 3),
+    longestGap, composition, topDrink, daysMet, avgTarget: target, recommendations: recs.slice(0, 3),
   };
 }

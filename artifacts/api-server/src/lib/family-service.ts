@@ -1,0 +1,186 @@
+import { randomUUID } from "node:crypto";
+import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
+import { db, familyProfiles, familyConnections, familyDays, familyReminders, familyActionEvents, type FamilyProfile } from "@workspace/db";
+import type { FamilyActionInput, FamilyProgressInput } from "@workspace/api-zod";
+import { DomainError } from "./domain-error";
+import { FAMILY_RETENTION_DAYS, familyDateBounds, familyPair, normalizedUsername, USERNAME_PATTERN, validFamilyDays } from "./family-rules";
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Serialize connection/consent changes and snapshot reads for revocation safety.
+ * A transaction-scoped lock also works across multiple API replicas. */
+async function lock(tx: Tx) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('ohiya-family-v1'))`);
+}
+async function ensureProfile(tx: Tx, userId: string): Promise<FamilyProfile> {
+  await tx.insert(familyProfiles).values({ userId }).onConflictDoNothing();
+  const [profile] = await tx.select().from(familyProfiles).where(eq(familyProfiles.userId, userId));
+  return profile;
+}
+function ownConnections(userId: string) {
+  return or(eq(familyConnections.lowUserId, userId), eq(familyConnections.highUserId, userId))!;
+}
+async function cleanup(tx: Tx) {
+  const { start } = familyDateBounds();
+  await tx.delete(familyDays).where(lt(familyDays.date, start));
+  await tx.delete(familyReminders).where(lt(familyReminders.createdAt, new Date(Date.now() - 14 * 86400000)));
+  await tx.delete(familyActionEvents).where(lt(familyActionEvents.createdAt, new Date(Date.now() - 86400000)));
+}
+export async function purgeExpiredFamilyData() {
+  await db.transaction(async (tx) => { await lock(tx); await cleanup(tx); });
+}
+async function enforceActionLimit(tx: Tx, userId: string, peerId: string, kind: "request" | "remind") {
+  const recent = await tx.select().from(familyActionEvents).where(and(
+    eq(familyActionEvents.userId, userId), eq(familyActionEvents.kind, kind),
+    gte(familyActionEvents.createdAt, new Date(Date.now() - 3600000)),
+  ));
+  if (recent.length >= 10 || recent.some((r) => r.peerId === peerId)) {
+    throw new DomainError(429, kind === "remind" ?
+      "Pengingat ke orang yang sama dibatasi sekali per jam; maksimal 10 per jam." :
+      "Permintaan ke orang yang sama dibatasi sekali per jam; maksimal 10 per jam.");
+  }
+  await tx.insert(familyActionEvents).values({ userId, peerId, kind });
+}
+async function clearUnneededDays(tx: Tx, userId: string) {
+  const [accepted] = await tx.select({ id: familyConnections.id }).from(familyConnections)
+    .where(and(ownConnections(userId), eq(familyConnections.status, "accepted"))).limit(1);
+  if (!accepted) {
+    await tx.delete(familyDays).where(eq(familyDays.userId, userId));
+    // Invalidate any snapshot that was queued before disconnect.
+    await tx.update(familyProfiles).set({ syncedAt: null, consentToken: randomUUID(), revision: 0 })
+      .where(eq(familyProfiles.userId, userId));
+  }
+}
+async function dashboard(tx: Tx, userId: string) {
+  const self = await ensureProfile(tx, userId);
+  const links = await tx.select().from(familyConnections).where(ownConnections(userId)).orderBy(desc(familyConnections.createdAt));
+  const peerIds = links.map((c) => c.lowUserId === userId ? c.highUserId : c.lowUserId);
+  const profiles = peerIds.length ? await tx.select().from(familyProfiles).where(inArray(familyProfiles.userId, peerIds)) : [];
+  const visibleIds = self.sharingEnabled
+    ? links.filter((c) => c.status === "accepted").map((c) => c.lowUserId === userId ? c.highUserId : c.lowUserId)
+      .filter((id) => profiles.some((p) => p.userId === id && p.sharingEnabled))
+    : [];
+  const daily = visibleIds.length ? await tx.select().from(familyDays)
+    .where(and(inArray(familyDays.userId, visibleIds), gte(familyDays.date, familyDateBounds().start))) : [];
+  const received = await tx.select().from(familyReminders).where(eq(familyReminders.recipientId, userId))
+    .orderBy(desc(familyReminders.createdAt)).limit(50);
+  return {
+    username: self.username, sharingEnabled: self.sharingEnabled, consentToken: self.consentToken,
+    revision: self.revision, serverTime: new Date().toISOString(), retentionDays: FAMILY_RETENTION_DAYS,
+    connections: links.map((c) => {
+      const peer = profiles.find((p) => p.userId === (c.lowUserId === userId ? c.highUserId : c.lowUserId))!;
+      const visible = visibleIds.includes(peer.userId);
+      return {
+        id: c.id, username: peer.username!, direction: c.requesterId === userId ? "outgoing" : "incoming",
+        status: c.status, sharingEnabled: visible,
+        days: visible ? daily.filter((d) => d.userId === peer.userId).map(({ date, totalMl, targetMl }) => ({ date, totalMl, targetMl })) : [],
+        syncedAt: visible ? peer.syncedAt?.toISOString() ?? null : null,
+      };
+    }),
+    reminders: received.filter((r) => links.some((c) => c.id === r.connectionId && c.status === "accepted"))
+      .map((r) => ({
+        id: r.id, username: profiles.find((p) => p.userId === r.senderId)!.username!,
+        createdAt: r.createdAt.toISOString(), read: r.read,
+      })),
+  };
+}
+export async function getFamilyDashboard(userId: string) {
+  return db.transaction(async (tx) => { await lock(tx); await cleanup(tx); return dashboard(tx, userId); });
+}
+export async function searchFamilyUsername(userId: string, username: string) {
+  const normalized = normalizedUsername(username);
+  if (!USERNAME_PATTERN.test(normalized)) throw new DomainError(400, "Username memakai 3–24 huruf kecil, angka, atau garis bawah.");
+  const [peer] = await db.select({ username: familyProfiles.username, userId: familyProfiles.userId }).from(familyProfiles)
+    .where(eq(familyProfiles.username, normalized)).limit(1);
+  return { username: peer && peer.userId !== userId ? peer.username : null };
+}
+export async function performFamilyAction(userId: string, data: FamilyActionInput) {
+  return db.transaction(async (tx) => {
+    await lock(tx);
+    await cleanup(tx);
+    const self = await ensureProfile(tx, userId);
+    if (data.action === "set_profile") {
+      const username = normalizedUsername(data.username ?? "");
+      if (!USERNAME_PATTERN.test(username)) throw new DomainError(400, "Gunakan username 3–24 huruf kecil, angka, atau garis bawah.");
+      const [used] = await tx.select().from(familyProfiles).where(eq(familyProfiles.username, username));
+      if (used && used.userId !== userId) throw new DomainError(409, "Username sudah digunakan.");
+      await tx.update(familyProfiles).set({ username }).where(eq(familyProfiles.userId, userId));
+    } else if (data.action === "set_sharing") {
+      if (typeof data.enabled !== "boolean" || (data.enabled && data.consentAcknowledged !== true))
+        throw new DomainError(400, "Setujui berbagi tanggal, total, dan target harian selama 14 hari.");
+      if (!self.username) throw new DomainError(400, "Atur username terlebih dahulu.");
+      if (self.sharingEnabled !== data.enabled) {
+        await tx.update(familyProfiles).set({
+          sharingEnabled: data.enabled, consentToken: randomUUID(), revision: 0, syncedAt: null,
+        }).where(eq(familyProfiles.userId, userId));
+        await tx.delete(familyDays).where(eq(familyDays.userId, userId));
+      }
+      if (!data.enabled) await tx.delete(familyReminders)
+        .where(or(eq(familyReminders.senderId, userId), eq(familyReminders.recipientId, userId)));
+    } else if (data.action === "request") {
+      if (!self.username) throw new DomainError(400, "Atur username terlebih dahulu.");
+      const username = normalizedUsername(data.username ?? "");
+      if (!USERNAME_PATTERN.test(username)) throw new DomainError(400, "Username tidak valid.");
+      const [peer] = await tx.select().from(familyProfiles).where(eq(familyProfiles.username, username));
+      if (!peer) throw new DomainError(404, "Username tidak ditemukan.");
+      if (peer.userId === userId) throw new DomainError(400, "Tidak dapat terhubung dengan diri sendiri.");
+      const [lowUserId, highUserId] = familyPair(userId, peer.userId);
+      const [existing] = await tx.select().from(familyConnections)
+        .where(and(eq(familyConnections.lowUserId, lowUserId), eq(familyConnections.highUserId, highUserId)));
+      if (existing) throw new DomainError(409, existing.status === "accepted" ? "Sudah terhubung." :
+        existing.requesterId === userId ? "Permintaan sudah terkirim." : "Ada permintaan masuk. Terima melalui daftar permintaan.");
+      const own = await tx.select().from(familyConnections).where(ownConnections(userId));
+      const peers = await tx.select({ id: familyConnections.id }).from(familyConnections).where(ownConnections(peer.userId));
+      if (own.length >= 50 || peers.length >= 50)
+        throw new DomainError(429, "Batas koneksi atau permintaan tercapai. Coba nanti.");
+      await enforceActionLimit(tx, userId, peer.userId, "request");
+      await tx.insert(familyConnections).values({ lowUserId, highUserId, requesterId: userId });
+    } else if (data.action === "read_reminders") {
+      await tx.update(familyReminders).set({ read: true }).where(eq(familyReminders.recipientId, userId));
+    } else {
+      if (!data.connectionId) throw new DomainError(400, "Pilih koneksi.");
+      const [link] = await tx.select().from(familyConnections).where(eq(familyConnections.id, data.connectionId));
+      if (!link) throw new DomainError(404, "Koneksi tidak ditemukan.");
+      if (link.lowUserId !== userId && link.highUserId !== userId) throw new DomainError(403, "Tidak memiliki akses koneksi.");
+      const peerId = link.lowUserId === userId ? link.highUserId : link.lowUserId;
+      if (data.action === "accept" || data.action === "reject") {
+        if (link.status !== "pending" || link.requesterId === userId) throw new DomainError(409, "Permintaan ini tidak dapat ditanggapi.");
+        if (data.action === "accept") {
+          await tx.update(familyConnections).set({ status: "accepted" }).where(eq(familyConnections.id, link.id));
+        } else await tx.delete(familyConnections).where(eq(familyConnections.id, link.id));
+      } else if (data.action === "cancel") {
+        if (link.status !== "pending" || link.requesterId !== userId) throw new DomainError(403, "Hanya pengirim dapat membatalkan permintaan.");
+        await tx.delete(familyConnections).where(eq(familyConnections.id, link.id));
+      } else if (data.action === "disconnect") {
+        if (link.status !== "accepted") throw new DomainError(409, "Koneksi belum diterima.");
+        await tx.delete(familyConnections).where(eq(familyConnections.id, link.id));
+        await clearUnneededDays(tx, userId);
+        await clearUnneededDays(tx, peerId);
+      } else if (data.action === "remind") {
+        const [peer] = await tx.select().from(familyProfiles).where(eq(familyProfiles.userId, peerId));
+        if (link.status !== "accepted" || !self.sharingEnabled || !peer.sharingEnabled)
+          throw new DomainError(403, "Pengingat hanya untuk koneksi diterima yang sama-sama berbagi.");
+        await enforceActionLimit(tx, userId, peerId, "remind");
+        await tx.insert(familyReminders).values({ connectionId: link.id, senderId: userId, recipientId: peerId });
+      }
+    }
+    return dashboard(tx, userId);
+  });
+}
+export async function syncFamilyProgress(userId: string, data: FamilyProgressInput) {
+  if (!validFamilyDays(data.days)) throw new DomainError(400, "Kirim maksimal 14 tanggal unik dalam rentang dua minggu terakhir.");
+  await db.transaction(async (tx) => {
+    await lock(tx);
+    const self = await ensureProfile(tx, userId);
+    if (!self.sharingEnabled || self.consentToken !== data.consentToken)
+      throw new DomainError(403, "Persetujuan berbagi telah berubah. Muat ulang pengaturan Keluarga.");
+    if (self.revision !== data.revision) throw new DomainError(409, "Ringkasan lebih baru tersedia. Muat ulang sebelum sinkronisasi.");
+    const [accepted] = await tx.select({ id: familyConnections.id }).from(familyConnections)
+      .where(and(ownConnections(userId), eq(familyConnections.status, "accepted"))).limit(1);
+    if (!accepted) throw new DomainError(403, "Belum ada koneksi yang diterima.");
+    await cleanup(tx);
+    await tx.delete(familyDays).where(eq(familyDays.userId, userId));
+    if (data.days.length) await tx.insert(familyDays).values(data.days.map((d) => ({ ...d, userId })));
+    await tx.update(familyProfiles).set({ revision: self.revision + 1, syncedAt: new Date() }).where(eq(familyProfiles.userId, userId));
+  });
+}

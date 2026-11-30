@@ -6,13 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
 import {
-  addDays, addMonths, BULAN, drinkLabel, fmtDayMonth, fmtLiters, fmtLongDate, fmtTime, HARI_PENDEK, HydrationEntry,
+  addDays, addMonths, BULAN, drinkLabel, fmtDayMonth, sugarLabel, fmtLiters, fmtLongDate, fmtTime, HARI_PENDEK, HydrationEntry,
   startOfDay, startOfMonth, startOfWeek, totalBetween,
 } from '@/lib/hydration';
 import { dailyChartAxis, dailyHistoryTimeline } from '@/lib/history-chart';
 import { LogSheet } from '@/components/LogSheet';
 import { formatDateRange, periodStart, shiftPeriod } from '@/lib/periods';
-import { Dialog, DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, StorageBanner, T, Toast, useToast } from '@/components/ui';
+import { Dialog, DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, Sheet, StorageBanner, T, Toast, useToast } from '@/components/ui';
 
 type Mode = 'day' | 'week' | 'month';
 const MODES: { k: Mode; label: string }[] = [
@@ -23,9 +23,10 @@ const MODES: { k: Mode; label: string }[] = [
 const CHART_H = 170;
 const PLOT_WIDTH = 300;
 
-export default function History() {
+export function HistoryView({ header }: { header?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
-  const { status, entries, settings, deleteEntry } = useHydration();
+  const { status, entries, settings, deleteEntry, targetFor } = useHydration();
+  const [detailDay, setDetailDay] = useState<number | null>(null);
   const [mode, setMode] = useState<Mode>('week');
   const [anchor, setAnchor] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
@@ -57,10 +58,10 @@ export default function History() {
   }, [mode, anchor, settings.weekStart]);
 
   const bars = useMemo(() => {
-    const out: { label: string; ml: number; showLabel: boolean }[] = [];
+    const out: { label: string; ml: number; showLabel: boolean; target: number }[] = [];
     if (mode === 'day') {
       for (let h = 0; h < 24; h += 4) {
-        out.push({ label: String(h), ml: totalBetween(entries, range.from + h * 3600000, range.from + (h + 4) * 3600000), showLabel: true });
+        out.push({ label: String(h), ml: totalBetween(entries, range.from + h * 3600000, range.from + (h + 4) * 3600000), showLabel: true, target: targetFor(range.from) });
       }
     } else {
       for (let t = range.from; t < range.to; t = addDays(t, 1)) {
@@ -69,11 +70,12 @@ export default function History() {
           label: mode === 'week' ? HARI_PENDEK[d.getDay()] : String(d.getDate()),
           ml: totalBetween(entries, t, addDays(t, 1)),
           showLabel: mode === 'week' || d.getDate() === 1 || d.getDate() % 5 === 0,
+          target: targetFor(t),
         });
       }
     }
     return out;
-  }, [mode, entries, range]);
+  }, [mode, entries, range, targetFor]);
 
   const dailyPoints = useMemo(
     () => dailyHistoryTimeline(entries, range.from, range.to, Math.max(now, Date.now())),
@@ -86,7 +88,9 @@ export default function History() {
   );
   const total = list.reduce((s, e) => s + e.amountMl, 0);
   const days = Math.round((range.to - range.from) / 86400000);
-  const lineMl = settings.dailyTargetMl;
+  const elapsedTargets = bars.filter((_, i) => addDays(range.from, i) <= startOfDay(now));
+  const lineMl = mode === 'day' ? targetFor(range.from)
+    : Math.round(elapsedTargets.reduce((sum, b) => sum + b.target, 0) / Math.max(1, elapsedTargets.length));
   const dailyAxis = dailyChartAxis(dailyPoints[dailyPoints.length - 1].ml, lineMl);
   const max = mode === 'day'
     ? dailyAxis.maxMl
@@ -122,7 +126,7 @@ export default function History() {
     <View style={styles.root}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: topPad }]} contentInsetAdjustmentBehavior="automatic" showsVerticalScrollIndicator={false}>
         <StorageBanner />
-        <T w="medium" style={styles.h1}>Riwayat</T>
+        {header}
 
         <View style={styles.seg}>
           {MODES.map((m) => (
@@ -150,7 +154,7 @@ export default function History() {
           <View style={styles.stat}>
             <T style={styles.statLabel}>{mode === 'day' ? 'Target harian' : 'Rata-rata / hari'}</T>
             <T w="medium" style={styles.statVal}>
-              {mode === 'day' ? fmtLiters(settings.dailyTargetMl) : fmtLiters(total / days)} <T style={styles.statUnit}>liter</T>
+              {mode === 'day' ? fmtLiters(lineMl) : fmtLiters(total / days)} <T style={styles.statUnit}>liter</T>
             </T>
           </View>
         </View>
@@ -182,7 +186,7 @@ export default function History() {
               ) : (
                 <>
                   <View style={[styles.targetLine, { bottom: (lineMl / max) * CHART_H }]}>
-                    <T style={styles.targetTag}>target</T>
+                    <T style={styles.targetTag}>target rata-rata</T>
                   </View>
                   <View style={styles.barsRow}>
                     {bars.map((b, i) => (
@@ -191,7 +195,7 @@ export default function History() {
                           style={[
                             styles.bar,
                             { height: Math.max(b.ml ? 3 : 0, (b.ml / max) * CHART_H), maxWidth: mode === 'month' ? 7 : 22 },
-                            b.ml >= lineMl ? { backgroundColor: palette.blue } : null,
+                            b.ml >= b.target ? { backgroundColor: palette.blue } : null,
                           ]}
                         />
                       </View>
@@ -229,7 +233,22 @@ export default function History() {
             </T>
           </View>
         ) : (
-          groups.map((g) => (
+          mode !== 'day' ? (
+            <View style={styles.dayGrid}>
+              {groups.map((g) => {
+                const dayTotal = g.items.reduce((sum, e) => sum + e.amountMl, 0);
+                const tgt = targetFor(g.day);
+                return (
+                  <Press key={g.day} testID={`day-card-${g.day}`} accessibilityLabel={`Rincian ${fmtLongDate(g.day)}`} haptics="light" scaleTo={0.98} onPress={() => setDetailDay(g.day)} style={styles.dayCard}>
+                    <T style={{ fontSize: 12, color: palette.slate }}>{HARI_PENDEK[new Date(g.day).getDay()]}, {fmtDayMonth(g.day)}</T>
+                    <T w="medium" style={{ fontSize: 22, color: palette.navy, marginTop: 2 }}>{fmtLiters(dayTotal)}<T style={{ fontSize: 12, color: palette.gray }}> L</T></T>
+                    <View style={styles.dayTrack}><View style={[styles.dayFill, { width: `${Math.min(100, (dayTotal / tgt) * 100)}%` }, dayTotal >= tgt && { backgroundColor: palette.blue }]} /></View>
+                    <T style={{ fontSize: 11, color: palette.gray, marginTop: 4 }}>{g.items.length} catatan · {Math.round((dayTotal / tgt) * 100)}%</T>
+                  </Press>
+                );
+              })}
+            </View>
+          ) : groups.map((g) => (
             <View key={g.day} style={{ marginBottom: 14 }}>
               {mode !== 'day' ? (
                 <T style={styles.groupLabel}>
@@ -244,7 +263,7 @@ export default function History() {
                       <View style={styles.entryIcon}><DrinkIcon type={e.drinkType} size={26} /></View>
                       <View style={{ flex: 1 }}>
                         <T style={{ fontSize: 15, color: palette.gray }}>{fmtTime(e.timestamp)}</T>
-                        <T w="light" style={{ fontSize: 12, color: palette.gray }}>{drinkLabel(e.drinkType)}</T>
+                        <T w="light" style={{ fontSize: 12, color: palette.gray }}>{drinkLabel(e.drinkType)}{sugarLabel(e.sugar) ? ` · ${sugarLabel(e.sugar)}` : ''}</T>
                       </View>
                       <View pointerEvents="none" style={styles.amountOverlay}>
                         <T style={{ fontSize: 22, color: palette.navy }}>{e.amountMl}<T style={{ fontSize: 14 }}> ml</T></T>
@@ -264,6 +283,14 @@ export default function History() {
         )}
       </ScrollView>
 
+      <DayDetailSheet
+        day={detailDay}
+        entries={detailDay == null ? [] : entries.filter((e) => startOfDay(e.timestamp) === detailDay).sort((a, b) => a.timestamp - b.timestamp)}
+        target={detailDay == null ? 0 : targetFor(detailDay)}
+        onClose={() => setDetailDay(null)}
+        onEdit={(e) => { setDetailDay(null); setEditing(e); }}
+        onDelete={(e) => { setDetailDay(null); setDeleting(e); }}
+      />
       <LogSheet
         visible={!!editing}
         editing={editing}
@@ -291,7 +318,59 @@ export default function History() {
   );
 }
 
+function DayDetailSheet({ day, entries, target, onClose, onEdit, onDelete }: {
+  day: number | null; entries: HydrationEntry[]; target: number; onClose: () => void;
+  onEdit: (e: HydrationEntry) => void; onDelete: (e: HydrationEntry) => void;
+}) {
+  const total = entries.reduce((sum, e) => sum + e.amountMl, 0);
+  const byType = new Map<string, { ml: number; n: number }>();
+  for (const e of entries) {
+    const k = drinkLabel(e.drinkType);
+    const cur = byType.get(k) ?? { ml: 0, n: 0 };
+    byType.set(k, { ml: cur.ml + e.amountMl, n: cur.n + 1 });
+  }
+  return (
+    <Sheet visible={day != null} onClose={onClose} title={day != null ? fmtLongDate(day) : ''}>
+      <ScrollView style={{ maxHeight: 520 }} showsVerticalScrollIndicator={false}>
+        <View style={styles.detailHead}>
+          <T style={{ fontSize: 12, color: palette.slate }}>Total hari ini</T>
+          <T w="semibold" style={{ fontSize: 28, color: palette.navy }}>{total.toLocaleString('id-ID')} ml</T>
+          <T style={{ fontSize: 12, color: palette.gray }}>Target {target.toLocaleString('id-ID')} ml · {target ? Math.round((total / target) * 100) : 0}%</T>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+          {[...byType.entries()].map(([k, v]) => (
+            <View key={k} style={styles.typeChip}><T style={{ fontSize: 12, color: palette.blueDeep }}>{k} {v.ml.toLocaleString('id-ID')} ml ({v.n}x)</T></View>
+          ))}
+        </View>
+        {entries.map((e) => (
+          <View key={e.id} style={styles.entry}>
+            <View style={styles.entryIcon}><DrinkIcon type={e.drinkType} size={24} /></View>
+            <View style={{ flex: 1 }}>
+              <T style={{ fontSize: 14, color: palette.ink }}>{drinkLabel(e.drinkType)} · {e.amountMl} ml</T>
+              <T w="light" style={{ fontSize: 12, color: palette.gray }}>
+                {fmtTime(e.timestamp)}{e.drinkType === 'water' ? '' : ` · ${sugarLabel(e.sugar) ?? 'Gula tidak dicatat'}`}
+              </T>
+            </View>
+            <Press testID={`detail-edit-${e.id}`} accessibilityLabel="Ubah catatan" onPress={() => onEdit(e)} style={styles.act}>
+              <Feather name="edit-2" size={15} color={palette.blue} />
+            </Press>
+            <Press testID={`detail-delete-${e.id}`} accessibilityLabel="Hapus catatan" onPress={() => onDelete(e)} style={[styles.act, { backgroundColor: palette.dangerSoft }]}>
+              <Feather name="trash-2" size={15} color={palette.danger} />
+            </Press>
+          </View>
+        ))}
+      </ScrollView>
+    </Sheet>
+  );
+}
+
 const styles = StyleSheet.create({
+  dayGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  dayCard: { width: '48%', flexGrow: 1, borderWidth: 1, borderColor: palette.lineSoft, borderRadius: 16, padding: 12, backgroundColor: palette.white },
+  dayTrack: { height: 6, borderRadius: 4, backgroundColor: palette.track, marginTop: 8, overflow: 'hidden' },
+  dayFill: { height: 6, borderRadius: 4, backgroundColor: palette.trackFill },
+  detailHead: { backgroundColor: palette.mist, borderRadius: 16, padding: 14, marginBottom: 10 },
+  typeChip: { backgroundColor: palette.mist, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 },
   root: { flex: 1, backgroundColor: palette.white },
   content: { paddingHorizontal: 20, paddingBottom: 40 },
   h1: { fontSize: 28, color: palette.navy, marginBottom: 14 },

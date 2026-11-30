@@ -19,6 +19,8 @@
 
 export * from "./duta-members";
 export * from "./duta-subscriptions";
+export * from "./duta-withdrawals";
+export * from "./family";
 export * from "./analytics-consents";
 export * from "./analytics-subjects";
 export * from "./analytics-events";

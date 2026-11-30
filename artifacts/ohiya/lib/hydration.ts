@@ -1,10 +1,41 @@
 export type DrinkType = 'water' | 'coffee' | 'tea' | 'milk' | 'soda';
 
+export type SugarLevel = 'none' | 'less' | 'normal';
+
 export interface HydrationEntry {
   id: string;
   drinkType: DrinkType;
   amountMl: number;
   timestamp: number;
+  /** Only for non-water drinks. Missing means unknown (older records), never assumed. */
+  sugar?: SugarLevel;
+}
+
+export const SUGARS: { level: SugarLevel; label: string }[] = [
+  { level: 'none', label: 'No sugar' },
+  { level: 'less', label: 'Less sugar' },
+  { level: 'normal', label: 'Normal' },
+];
+export const sugarLabel = (l?: SugarLevel) => (l ? SUGARS.find((x) => x.level === l)?.label ?? null : null);
+export const isSugar = (v: unknown): v is SugarLevel => v === 'none' || v === 'less' || v === 'normal';
+
+/** Water never keeps a sugar value; other drinks keep a valid one or stay unknown. */
+export function normalizeEntry<T extends HydrationEntry>(e: T): HydrationEntry {
+  const { sugar, ...rest } = e;
+  const base: HydrationEntry = { id: rest.id, drinkType: rest.drinkType, amountMl: rest.amountMl, timestamp: rest.timestamp };
+  if (rest.drinkType !== 'water' && isSugar(sugar)) base.sugar = sugar;
+  return base;
+}
+
+/** Accepted or dismissed step-based target recommendation for one local calendar day. */
+export interface StepTargetDecision {
+  status: 'accepted' | 'dismissed';
+  bonusMl: number;
+  baseMl: number;
+  steps: number;
+  decidedAt: number;
+  /** No more recommendation alerts today; an accepted bonus stays in force. */
+  suppressed?: boolean;
 }
 
 export type ActivityLevel = 'ringan' | 'sedang' | 'aktif';
@@ -30,6 +61,20 @@ export interface UserData {
   version: 1;
   entries: HydrationEntry[];
   settings: Settings;
+  /** Keyed by local date YYYY-MM-DD. */
+  stepTargets: Record<string, StepTargetDecision>;
+}
+
+export function dateKey(t: number) {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Date-aware target: accepted step bonus for that day keeps the base it was accepted on. */
+export function targetForDay(data: Pick<UserData, 'settings' | 'stepTargets'>, t: number) {
+  const d = data.stepTargets[dateKey(t)];
+  if (d && d.status === 'accepted') return Math.min(TARGET_MAX, d.baseMl + d.bonusMl);
+  return data.settings.dailyTargetMl;
 }
 
 export const TARGET_MIN = 1000;
@@ -128,12 +173,13 @@ export function dailyTotals(entries: HydrationEntry[]) {
 }
 
 /** Consecutive days meeting target, ending today (or yesterday if today not yet met). */
-export function currentStreak(entries: HydrationEntry[], target: number, now = Date.now()) {
+export function currentStreak(entries: HydrationEntry[], target: number | ((t: number) => number), now = Date.now()) {
   const totals = dailyTotals(entries);
+  const tgt = (t: number) => (typeof target === 'function' ? target(t) : target);
   let day = startOfDay(now);
-  if ((totals.get(day) ?? 0) < target) day = addDays(day, -1);
+  if ((totals.get(day) ?? 0) < tgt(day)) day = addDays(day, -1);
   let n = 0;
-  while ((totals.get(day) ?? 0) >= target) {
+  while ((totals.get(day) ?? 0) >= tgt(day)) {
     n++;
     day = addDays(day, -1);
   }
@@ -183,12 +229,23 @@ export function sanitizeData(raw: unknown): UserData {
     ? obj.entries.filter(
         (e): e is HydrationEntry =>
           !!e && typeof e.id === 'string' && typeof e.amountMl === 'number' && typeof e.timestamp === 'number' && DRINKS.some((d) => d.type === e.drinkType),
-      )
+      ).map(normalizeEntry)
     : [];
+  const stepTargets: Record<string, StepTargetDecision> = {};
+  const rawTargets = (obj as { stepTargets?: unknown }).stepTargets;
+  if (rawTargets && typeof rawTargets === 'object') {
+    for (const [k, v] of Object.entries(rawTargets as Record<string, Partial<StepTargetDecision>>)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !v || (v.status !== 'accepted' && v.status !== 'dismissed')) continue;
+      const bonusMl = Number(v.bonusMl), baseMl = Number(v.baseMl);
+      if (!Number.isFinite(bonusMl) || bonusMl < 0 || bonusMl > 500 || !Number.isFinite(baseMl) || baseMl < TARGET_MIN || baseMl > TARGET_MAX) continue;
+      stepTargets[k] = { status: v.status, bonusMl, baseMl, steps: Number(v.steps) || 0, decidedAt: Number(v.decidedAt) || 0, ...(v.suppressed === true ? { suppressed: true } : {}) };
+    }
+  }
   const s = (obj.settings ?? {}) as Partial<Settings>;
   return {
     version: 1,
     entries,
+    stepTargets,
     settings: {
       ...DEFAULT_SETTINGS,
       ...s,

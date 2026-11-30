@@ -2,10 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { fonts, palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
-import { AMOUNT_MAX, AMOUNT_MIN, DRINKS, DrinkType, fmtTime, HydrationEntry } from '@/lib/hydration';
+import { AMOUNT_MAX, AMOUNT_MIN, DRINKS, DrinkType, fmtTime, HydrationEntry, SUGARS, SugarLevel } from '@/lib/hydration';
 import { DrinkIcon, haptic, Press, PrimaryButton, Sheet, T } from './ui';
 
-const PRESETS = [150, 250, 330];
+export const PRESETS = [150, 200, 250];
 
 export function LogSheet({
   visible, onClose, initialType = 'water', editing, onSaved,
@@ -20,12 +20,14 @@ export function LogSheet({
   const [type, setType] = useState<DrinkType>(initialType);
   const [preset, setPreset] = useState<number | 'custom'>(250);
   const [custom, setCustom] = useState('');
+  const [sugar, setSugar] = useState<SugarLevel | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
     if (editing) {
       setType(editing.drinkType);
+      setSugar(editing.sugar ?? null);
       if (PRESETS.includes(editing.amountMl)) {
         setPreset(editing.amountMl);
         setCustom('');
@@ -35,6 +37,7 @@ export function LogSheet({
       }
     } else {
       setType(initialType);
+      setSugar(null);
       setPreset(250);
       setCustom('');
     }
@@ -43,13 +46,17 @@ export function LogSheet({
   const customNum = Number(custom.replace(/[^0-9]/g, ''));
   const amount = preset === 'custom' ? customNum : preset;
   const invalid = preset === 'custom' && (!custom || !Number.isFinite(customNum) || customNum < AMOUNT_MIN || customNum > AMOUNT_MAX);
+  const isWater = type === 'water';
+  // New non-water entries need an explicit choice. Older records may stay unknown when edited.
+  const sugarMissing = !isWater && sugar == null && !(editing && editing.drinkType !== 'water' && editing.sugar == null);
 
   const save = async () => {
-    if (invalid || saving) return;
+    if (invalid || saving || sugarMissing) return;
     setSaving(true);
+    const sugarValue = isWater ? undefined : sugar ?? undefined;
     const ok = editing
-      ? await updateEntry(editing.id, { drinkType: type, amountMl: amount })
-      : await addEntry({ drinkType: type, amountMl: amount });
+      ? await updateEntry(editing.id, { drinkType: type, amountMl: amount, sugar: sugarValue })
+      : await addEntry({ drinkType: type, amountMl: amount, sugar: sugarValue });
     setSaving(false);
     haptic(ok ? 'success' : 'warning', settings.haptics);
     const label = DRINKS.find((d) => d.type === type)?.label ?? '';
@@ -75,6 +82,28 @@ export function LogSheet({
             );
           })}
         </View>
+        {!isWater ? (
+          <View style={{ marginBottom: 12 }}>
+            <T style={styles.label}>Kadar gula</T>
+            <View style={styles.amountRow}>
+              {SUGARS.map((g) => {
+                const on = sugar === g.level;
+                return (
+                  <Press key={g.level} testID={`sugar-${g.level}`} haptics="select" accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setSugar(g.level)} style={[styles.sugar, on && styles.amountOn]}>
+                    <T w="medium" numberOfLines={1} style={{ fontSize: 13, color: on ? palette.white : palette.navy }}>{g.label}</T>
+                  </Press>
+                );
+              })}
+            </View>
+            {sugar == null ? (
+              <T style={styles.hint}>
+                {editing && editing.drinkType !== 'water' && editing.sugar == null
+                  ? 'Catatan lama ini belum punya info gula. Biarkan kosong jika tidak tahu.'
+                  : 'Pilih kadar gula untuk minuman ini.'}
+              </T>
+            ) : null}
+          </View>
+        ) : null}
         <T style={styles.label}>Takaran</T>
         <View style={styles.amountRow}>
           {PRESETS.map((p) => (
@@ -113,7 +142,7 @@ export function LogSheet({
           testID="save-entry"
           label={saving ? 'Menyimpan...' : editing ? 'Simpan Perubahan' : `+ Catat ${invalid ? '' : `${amount} ml`}`}
           onPress={save}
-          disabled={invalid || saving || status !== 'ready'}
+          disabled={invalid || saving || sugarMissing || status !== 'ready'}
           style={{ marginTop: 18 }}
         />
       </ScrollView>
@@ -135,6 +164,7 @@ const styles = StyleSheet.create({
   drinkLabel: { fontSize: 11, color: palette.gray },
   amountRow: { flexDirection: 'row', gap: 8 },
   amount: { flex: 1, minWidth: 60, height: 64, borderRadius: 16, backgroundColor: palette.chip, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  sugar: { flex: 1, height: 44, borderRadius: 14, backgroundColor: palette.chip, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   amountOn: { backgroundColor: palette.blue },
   amountText: { fontSize: 18, color: palette.navy },
   amountUnit: { fontSize: 12, color: palette.gray, marginTop: -2 },

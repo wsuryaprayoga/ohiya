@@ -19,6 +19,8 @@ import { StatusBar } from 'expo-status-bar';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { HydrationProvider } from '@/context/HydrationContext';
 import { DutaProvider } from '@/context/DutaContext';
+import { StepsProvider } from '@/context/StepsContext';
+import { FamilyProvider } from '@/context/FamilyContext';
 import { ClerkIdentityBridge, DemoIdentityProvider, IS_DEMO_BUILD } from '@/context/AppIdentityContext';
 import { T } from '@/components/ui';
 import { palette } from '@/constants/colors';
@@ -52,12 +54,16 @@ function AppProviders() {
     <QueryClientProvider client={queryClient}>
       <HydrationProvider>
         <DutaProvider>
-          <GestureHandlerRootView style={{ flex: 1 }}>
-            <KeyboardProvider>
-              <StatusBar style="dark" />
-              <RootLayoutNav />
-            </KeyboardProvider>
-          </GestureHandlerRootView>
+          <StepsProvider>
+            <FamilyProvider>
+              <GestureHandlerRootView style={{ flex: 1 }}>
+                <KeyboardProvider>
+                  <StatusBar style="dark" />
+                  <RootLayoutNav />
+                </KeyboardProvider>
+              </GestureHandlerRootView>
+            </FamilyProvider>
+          </StepsProvider>
         </DutaProvider>
       </HydrationProvider>
     </QueryClientProvider>

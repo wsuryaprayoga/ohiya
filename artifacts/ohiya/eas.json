@@ -4,6 +4,10 @@
       "distribution": "internal",
       "node": "22.23.2",
       "pnpm": "10.26.1",
+      "env": {
+        "EXPO_PUBLIC_DEMO_MODE": "false",
+        "EXPO_PUBLIC_DOMAIN": "ohiya-hydration.replit.app"
+      },
       "android": {
         "image": "ubuntu-26.04-jdk-17-ndk-r27b-sdk-58",
         "buildType": "apk"

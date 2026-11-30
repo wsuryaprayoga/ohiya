@@ -10,7 +10,7 @@ import { Press, T } from '@/components/ui';
 const SECTIONS = [
   {
     title: 'Catatan minum dan profil tubuh',
-    body: 'Isi catatan hidrasi, jumlah minum, berat badan, usia, jenis kelamin, dan preferensi aplikasi disimpan di perangkat ini dan dipisahkan berdasarkan akun yang masuk. Detail tersebut tidak dikirim ke server Ohiya!. Menghapus catatan dari Profil menghapus catatan hidrasi; pengaturan tetap tersimpan.',
+    body: 'Isi catatan hidrasi (jenis minuman, takaran, jam, dan pilihan gula), berat badan, usia, jenis kelamin, jumlah langkah, dan preferensi aplikasi disimpan di perangkat ini dan dipisahkan berdasarkan akun yang masuk. Detail tersebut tidak dikirim ke server Ohiya!. Satu-satunya pengecualian adalah ringkasan harian Keluarga yang kamu aktifkan sendiri (lihat bagian Keluarga). Menghapus catatan dari Profil menghapus catatan hidrasi; pengaturan tetap tersimpan.',
   },
   {
     title: 'Akun dan proses masuk',
@@ -21,8 +21,16 @@ const SECTIONS = [
     body: 'Jika kamu memilih mengaktifkan cuaca, Ohiya! meminta lokasi saat aplikasi digunakan. Koordinat dibulatkan untuk perkiraan area sekitar 1 km dan dikirim ke layanan Ohiya! untuk mencari nama kota, cuaca, suhu, serta kelembapan. Permintaan diteruskan ke Open-Meteo dan OpenStreetMap. Ohiya! tidak menyimpan lokasi tersebut. Kamu dapat menolak izin lokasi; pencatatan minum tetap dapat digunakan.',
   },
   {
+    title: 'Langkah dan rekomendasi minum',
+    body: 'Jika kamu mengizinkan akses aktivitas fisik, Ohiya! membaca jumlah langkah hari ini dari sensor perangkat. Di Android langkah hanya dihitung saat aplikasi terbuka. Jumlah langkah dan keputusan menerima atau mengabaikan tambahan target disimpan di perangkat saja dan tidak dikirim ke server.',
+  },
+  {
+    title: 'Keluarga (opsional, dapat dicabut)',
+    body: 'Keluarga memakai username unik yang kamu pilih; koneksi hanya terbentuk jika kedua pihak menyetujui permintaan, dan pencarian hanya mencocokkan username persis. Jika kamu secara eksplisit mengaktifkan berbagi, server menyimpan ringkasan 14 hari terakhir berisi hanya tanggal, total mililiter per hari, dan target harian. Ringkasan hanya terlihat oleh koneksi yang sudah disetujui dan juga berbagi. Tidak dikirim: jenis minuman, gula, jam minum, langkah, lokasi, profil tubuh, atau email. Pengingat dalam aplikasi menyimpan pengirim, penerima, dan waktu. Mematikan berbagi langsung mencabut akses; memutus koneksi terakhir atau berhenti berbagi membersihkan ringkasan yang tidak lagi diperlukan.',
+  },
+  {
     title: 'Program Duta dan status aktivitas',
-    body: 'Jika kamu mendaftar Duta dan menyetujui berbagi status aktivitas, server menyimpan ID akun, hubungan referral dua tingkat, periode langganan simulasi, dan hanya tanggal terakhir mencatat dalam zona waktu WIB. Tidak ada isi atau jumlah minum yang dikirim. Tanggal ini digunakan untuk menghitung persentase rekrutan dan jaringan yang mencatat dalam tujuh hari terakhir; pengguna lain hanya melihat jumlah dan persentase gabungan, bukan tanggal atau catatan pribadimu. QR dan komisi Duta saat ini hanya simulasi, bukan transaksi atau saldo yang dapat dicairkan.',
+    body: 'Jika kamu mendaftar Duta dan menyetujui berbagi status aktivitas, server menyimpan ID akun, hubungan referral dua tingkat, periode langganan simulasi, dan hanya tanggal terakhir mencatat dalam zona waktu WIB. Untuk program Duta tidak ada isi atau jumlah minum yang dikirim. Tanggal ini digunakan untuk menghitung persentase rekrutan dan jaringan yang mencatat dalam tujuh hari terakhir; pengguna lain hanya melihat jumlah dan persentase gabungan, bukan tanggal atau catatan pribadimu. QR dan komisi Duta saat ini hanya simulasi, bukan transaksi atau saldo yang dapat dicairkan. Penarikan simulasi menyimpan nominal, waktu, status, nama bank contoh, dan 4 digit contoh yang ditampilkan tersamarkan; tidak ada nomor rekening lengkap yang diminta dan tidak ada uang yang dipindahkan.',
   },
   {
     title: 'Analitik opsional',
@@ -30,7 +38,7 @@ const SECTIONS = [
   },
   {
     title: 'Penyimpanan dan penghapusan',
-    body: 'Data hidrasi disimpan secara lokal, bukan melalui sinkronisasi cloud. Status persetujuan analitik disimpan pada ID akun agar Ohiya! dapat mencegah pengiriman sebelum izin dan memproses pencabutan; riwayat persetujuan disimpan hingga 365 hari. Menghapus semua catatan menghapus riwayat hidrasi, sedangkan menghapus aplikasi juga dapat menghapus data lokal yang tersimpan di perangkat. Tindakan tersebut tidak menghapus hubungan referral, periode langganan simulasi, atau tanggal aktivitas Duta yang sudah tercatat di server.',
+    body: 'Catatan hidrasi rinci disimpan secara lokal, bukan melalui sinkronisasi cloud; hanya ringkasan Keluarga yang kamu setujui yang disimpan di server. Status persetujuan analitik disimpan pada ID akun agar Ohiya! dapat mencegah pengiriman sebelum izin dan memproses pencabutan; riwayat persetujuan disimpan hingga 365 hari. Menghapus semua catatan menghapus riwayat hidrasi, sedangkan menghapus aplikasi juga dapat menghapus data lokal yang tersimpan di perangkat. Tindakan tersebut tidak menghapus hubungan referral, periode langganan simulasi, atau tanggal aktivitas Duta yang sudah tercatat di server.',
   },
 ] as const;
 

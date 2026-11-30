@@ -10,6 +10,7 @@ import { useAppIdentity } from '@/context/AppIdentityContext';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import { DutaChart, monthLabel } from '@/components/DutaChart';
 import { DutaCrown } from '@/components/DutaCrown';
+import { DutaFinanceButtons } from '@/components/DutaFinance';
 import { GhostButton, Press, PrimaryButton, Skeleton, T, Toast, useToast } from '@/components/ui';
 
 const rp = (n: number) => `Rp${Math.round(n).toLocaleString('id-ID')}`;
@@ -133,8 +134,9 @@ export default function DutaScreen() {
               <T w="light" style={{ color: palette.white, fontSize: 12, opacity: 0.9 }}>Komisi simulasi</T>
               <T w="semibold" style={{ color: palette.white, fontSize: 32, marginTop: -2 }}>{rp(d.commissionIdr)}</T>
               <T w="light" style={{ color: palette.white, fontSize: 12, opacity: 0.9 }}>
-                Langsung {rp(d.recruitCommissionIdr)} · Level 2 {rp(d.networkCommissionIdr)} · tidak bisa dicairkan
+                Langsung {rp(d.recruitCommissionIdr)} · Level 2 {rp(d.networkCommissionIdr)} · simulasi, bukan uang nyata
               </T>
+              <DutaFinanceButtons />
             </LinearGradient>
 
             {canEnroll && !joinOpen ? (

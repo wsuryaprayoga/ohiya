@@ -6,7 +6,7 @@ import { useLocalWeather } from '@/hooks/useLocalWeather';
 import { weatherCondition } from '@/lib/weather';
 import { Dialog, Press, T } from './ui';
 
-export function WeatherHeader({ name, date }: { name: string; date: string }) {
+export function WeatherHeader({ name, date, belowLocation }: { name: string; date: string; belowLocation?: React.ReactNode }) {
   const weather = useLocalWeather();
   const [consent, setConsent] = useState(false);
   const data = weather.data;
@@ -18,10 +18,13 @@ export function WeatherHeader({ name, date }: { name: string; date: string }) {
         <T w="medium" style={styles.hello} numberOfLines={1}>
           Halo, <T w="medium" style={{ color: palette.blueBright }}>{name}!</T>
         </T>
+        <View style={styles.locCol}>
         <Press testID="weather-location" disabled={weather.loading} onPress={() => data || weather.message ? void weather.refresh() : setConsent(true)} style={styles.city} accessibilityLabel={data?.city ? `Perbarui cuaca ${data.city}` : 'Aktifkan lokasi untuk cuaca'}>
           <MaterialCommunityIcons name="map-marker" color={palette.blue} size={19} />
           <T style={styles.cityText} numberOfLines={2}>{weather.loading ? 'Mencari…' : data?.city ?? (data ? 'Kota belum tersedia' : 'Lokasi')}</T>
         </Press>
+        {belowLocation}
+        </View>
       </View>
       <T style={styles.date}>{date}</T>
       {weather.loading ? (
@@ -66,7 +69,8 @@ const styles = StyleSheet.create({
   greeting: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   hello: { fontSize: 28, flex: 1, color: palette.navy },
   date: { fontSize: 13, color: palette.gray, marginTop: 4, marginBottom: 4 },
-  city: { flexDirection: 'row', alignItems: 'center', maxWidth: '40%', minHeight: 40, gap: 2 },
+  locCol: { maxWidth: '42%', alignItems: 'flex-start' },
+  city: { flexDirection: 'row', alignItems: 'center', maxWidth: '100%', minHeight: 36, gap: 2 },
   cityText: { fontSize: 12, color: palette.gray, flexShrink: 1 },
   conditions: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 40 },
   description: { color: palette.gray, fontSize: 13 },

@@ -8,16 +8,16 @@ import { BUCKETS, weeklyInsight } from '@/lib/insights';
 import { formatDateRange, periodStart, shiftPeriod } from '@/lib/periods';
 import { DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, StorageBanner, T } from '@/components/ui';
 
-export default function Insights() {
+export function InsightsView({ header }: { header?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
-  const { status, entries, settings } = useHydration();
+  const { status, entries, settings, targetFor } = useHydration();
   const [anchor, setAnchor] = useState(() => Date.now());
-  const w = useMemo(() => weeklyInsight(entries, settings.dailyTargetMl, settings.weekStart, anchor), [entries, settings.dailyTargetMl, settings.weekStart, anchor]);
+  const w = useMemo(() => weeklyInsight(entries, targetFor, settings.weekStart, anchor), [entries, targetFor, settings.weekStart, anchor]);
   const topPad = Math.max(insets.top, Platform.OS === 'web' ? 67 : 0) + 12;
   if (status !== 'ready' && status !== 'error') return <View style={[styles.root, { paddingTop: topPad }]}><LoadingScreen /></View>;
 
   const hasData = w.entries.length > 0;
-  const pctTarget = Math.round((w.avgDaily / settings.dailyTargetMl) * 100);
+  const pctTarget = Math.round((w.avgDaily / w.avgTarget) * 100);
   const delta = w.score != null && w.prevScore != null ? w.score - w.prevScore : null;
   const isCurrent = w.from >= periodStart(Date.now(), 'week', settings.weekStart);
   const shift = (n: number) => {
@@ -29,6 +29,7 @@ export default function Insights() {
     <View style={styles.root}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: topPad }]} contentInsetAdjustmentBehavior="automatic" showsVerticalScrollIndicator={false}>
         <StorageBanner />
+        {header}
         <View style={styles.nav}>
           <T w="medium" style={{ fontSize: 15, color: palette.navy, flex: 1 }}>
             {formatDateRange(w.from, addDays(w.to, -1))}
@@ -69,7 +70,7 @@ export default function Insights() {
               <T w="semibold" style={{ color: palette.white, fontSize: 32 }}>{fmtMl(w.avgDaily)}</T>
               <T w="medium" style={{ color: palette.paleBlue, fontSize: 13 }}>ml / hari</T>
             </View>
-            <T style={{ color: palette.paleBlue, fontSize: 12, marginTop: 4 }}>Dari target {fmtMl(settings.dailyTargetMl)} ml per hari</T>
+            <T style={{ color: palette.paleBlue, fontSize: 12, marginTop: 4 }}>Dari target rata-rata {fmtMl(w.avgTarget)} ml per hari</T>
             <View style={{ flex: 1 }} />
             <View style={styles.trackDark}>
               <View style={[styles.fillWhite, { width: `${Math.min(100, pctTarget)}%` }]} />

@@ -72,8 +72,8 @@ function createDemoDashboard(months: Months): DutaDashboard {
     activeRecruitsPercent: 75,
     activeNetworkPercent: 71.4,
     commissionIdr: 22_000,
-    recruitCommissionIdr: 18_000,
-    networkCommissionIdr: 4_000,
+    recruitCommissionIdr: 20_000,
+    networkCommissionIdr: 2_000,
     activityWindowDays: 7,
     chart,
   };

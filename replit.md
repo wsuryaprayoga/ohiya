@@ -4,12 +4,14 @@ An Indonesian mobile drinking tracker based on the user's Ohiya! Figma designs, 
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (managed `PORT`)
 - `pnpm --filter @workspace/ohiya run dev` — mobile app; run through its managed workflow for preview environment variables
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
+- `pnpm --filter @workspace/api-server run test:social` — development-only integration fixtures for consent, connections, aggregate replacement, and simulated funds; cleans up its synthetic accounts
+- `pnpm --filter @workspace/ohiya run test:logic` — local drink, target, date, sensor-delta and demo-ledger regression tests
 - Required env: `DATABASE_URL` — Postgres connection string
 - Optional env: `OHIYA_ADMIN_EMAILS` — comma-separated verified admin emails; dashboard access stays disabled when empty
 
@@ -20,7 +22,7 @@ An Indonesian mobile drinking tracker based on the user's Ohiya! Figma designs, 
 - DB: PostgreSQL + Drizzle ORM
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- Build: esbuild (ESM bundle)
 
 ## Where things live
 
@@ -32,6 +34,9 @@ _Populate as you build — short repo map plus pointers to the source-of-truth f
 - Google sign-in provides online identity; hydration records and preferences remain on the device, isolated per account.
 - Do not add cloud synchronization or server-side hydration storage without the user's approval.
 - Approved Duta exception: store referral relationships, simulation membership periods, and only the latest recording date after Duta consent. Never upload hydration contents or amounts. Duta payment QR and commissions are explicitly simulations until real payment verification exists.
+- Approved Keluarga exception: after separate revocable consent and mutual connection acceptance, share only local calendar date, total ml, and effective daily target for up to 14 daily aggregates. No detailed entries, sugar, steps, location, email, or body fields. Revoking sharing deletes own aggregates; disconnecting removes access and clears aggregates when no accepted connections remain. Queued writes require the current consent token and revision.
+- Withdrawals remain simulations for real and demo accounts. Store only an example bank label, sample last four digits, amount, dates and status; never collect full real account numbers or initiate transfers.
+- Android step counts cover observed foreground sessions only; iOS queries the motion sensor. Never fabricate sensor data in the Satria demo. Step-based target suggestions need explicit acceptance and must not overwrite the manual base target.
 - Approved analytics exception: only users who opt in and attest they are 18+ send post-consent daily aggregates (log-count bucket, target flag, platform, and app version). Never send hydration contents/amounts, drink types, exact log times, location, or body profile. Retain analytics events for 180 days; the admin dashboard only returns aggregates, and revoking consent deletes linked events.
 - Body profile uses canonical kilograms with Kg/Lbs presentation; new optional profile fields must remain compatible with existing device data.
 - Weather uses foreground location only after consent. Approximate coordinates are processed by the API without persistence or request-body logging, using Open-Meteo and OpenStreetMap Nominatim; no hydration/body data is accepted by the weather endpoint.

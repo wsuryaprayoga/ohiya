@@ -10,7 +10,9 @@ import {
   useRecordAnalyticsEvents,
 } from '@workspace/api-client-react';
 import { ANALYTICS_NOTICE_VERSION } from '@workspace/api-zod';
-import { DrinkType, HydrationEntry, makeId, sanitizeData, Settings, UserData } from '@/lib/hydration';
+import {
+  DrinkType, HydrationEntry, makeId, normalizeEntry, sanitizeData, Settings, StepTargetDecision, SugarLevel, targetForDay, UserData,
+} from '@/lib/hydration';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -20,8 +22,13 @@ interface Ctx {
   userId: string | null;
   entries: HydrationEntry[];
   settings: Settings;
+  stepTargets: Record<string, StepTargetDecision>;
+  /** Date-aware daily target (base target plus accepted step bonus for that day). */
+  targetFor: (t: number) => number;
+  todayTarget: number;
+  decideStepTarget: (day: string, decision: StepTargetDecision) => Promise<boolean>;
   retry: () => void;
-  addEntry: (e: { drinkType: DrinkType; amountMl: number; timestamp?: number }) => Promise<boolean>;
+  addEntry: (e: { drinkType: DrinkType; amountMl: number; timestamp?: number; sugar?: SugarLevel }) => Promise<boolean>;
   updateEntry: (id: string, patch: Partial<Omit<HydrationEntry, 'id'>>) => Promise<boolean>;
   deleteEntry: (id: string) => Promise<boolean>;
   updateSettings: (patch: Partial<Settings>) => Promise<boolean>;
@@ -106,7 +113,7 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
     const aggregateMl = loggedAfterConsent.reduce((sum, entry) => sum + entry.amountMl, 0);
     const appVersion = Constants.expoConfig?.version ?? '1.0.0';
     const loggedCountBucket = countBucket(loggedAfterConsent.length);
-    const goalReached = loggedAfterConsent.length > 0 && aggregateMl >= data.settings.dailyTargetMl;
+    const goalReached = loggedAfterConsent.length > 0 && aggregateMl >= targetForDay(data, now);
     const snapshot = JSON.stringify([
       userId,
       today,
@@ -139,6 +146,7 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
     data.entries,
     data.settings.age,
     data.settings.dailyTargetMl,
+    data.stepTargets,
     isDemo,
     loadedFor,
     recordAnalyticsEvents,
@@ -217,10 +225,15 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
       userId: userId ?? null,
       entries: visible.entries,
       settings: visible.settings,
+      stepTargets: visible.stepTargets,
+      targetFor: (t: number) => targetForDay(visible, t),
+      todayTarget: targetForDay(visible, Date.now()),
+      decideStepTarget: (day, decision) => commit((d) => ({ ...d, stepTargets: { ...d.stepTargets, [day]: decision } })),
       retry: () => setNonce((n) => n + 1),
-      addEntry: ({ drinkType, amountMl, timestamp }) =>
-        commit((d) => ({ ...d, entries: [...d.entries, { id: makeId(), drinkType, amountMl, timestamp: timestamp ?? Date.now() }] })),
-      updateEntry: (id, patch) => commit((d) => ({ ...d, entries: d.entries.map((e) => (e.id === id ? { ...e, ...patch } : e)) })),
+      addEntry: ({ drinkType, amountMl, timestamp, sugar }) =>
+        commit((d) => ({ ...d, entries: [...d.entries, normalizeEntry({ id: makeId(), drinkType, amountMl, timestamp: timestamp ?? Date.now(), sugar })] })),
+      // Patch with `sugar: undefined` to clear; switching to water always clears.
+      updateEntry: (id, patch) => commit((d) => ({ ...d, entries: d.entries.map((e) => (e.id === id ? normalizeEntry({ ...e, ...patch }) : e)) })),
       deleteEntry: (id) => commit((d) => ({ ...d, entries: d.entries.filter((e) => e.id !== id) })),
       updateSettings: (patch) =>
         commit((d) => ({ ...d, settings: { ...d.settings, ...patch, reminder: { ...d.settings.reminder, ...(patch.reminder ?? {}) } } })),

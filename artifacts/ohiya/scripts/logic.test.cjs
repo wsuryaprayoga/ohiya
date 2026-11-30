@@ -7,7 +7,7 @@ const path = require('node:path');
 const ts = require('typescript');
 
 const output = fs.mkdtempSync(path.join(os.tmpdir(), 'ohiya-logic-'));
-for (const name of ['hydration', 'body-profile', 'periods', 'weather', 'history-chart']) {
+for (const name of ['hydration', 'body-profile', 'periods', 'weather', 'history-chart', 'insights', 'activity', 'family', 'finance']) {
   const input = fs.readFileSync(path.join(__dirname, '..', 'lib', `${name}.ts`), 'utf8');
   const compiled = ts.transpileModule(input, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   fs.writeFileSync(path.join(output, `${name}.js`), compiled.outputText);
@@ -18,6 +18,9 @@ const body = require(path.join(output, 'body-profile.js'));
 const periods = require(path.join(output, 'periods.js'));
 const weather = require(path.join(output, 'weather.js'));
 const historyChart = require(path.join(output, 'history-chart.js'));
+const activity = require(path.join(output, 'activity.js'));
+const family = require(path.join(output, 'family.js'));
+const finance = require(path.join(output, 'finance.js'));
 const date = (year, month, day) => new Date(year, month - 1, day, 12).getTime();
 
 test('old local records and settings survive the body profile extension', () => {
@@ -129,4 +132,144 @@ test('daily trend at 21:36 never moves a 21:00 entry to 24:00', () => {
   const complete = historyChart.dailyHistoryTimeline([{ timestamp: recordedAt, amountMl: 250 }], from, to, to + 1000);
   assert.deepEqual(complete.at(-1), { timestamp: to, ml: 250 });
   assert.deepEqual(historyChart.dailyHistoryTimeline([], from, to, now), [{ timestamp: from, ml: 0 }, { timestamp: now, ml: 0 }]);
+});
+
+test('sugar: water clears, unknown legacy stays unknown, valid levels round-trip', () => {
+  const legacy = { id: 'a', drinkType: 'coffee', amountMl: 200, timestamp: date(2026, 1, 2) };
+  const r = hydration.sanitizeData(JSON.parse(JSON.stringify({ entries: [legacy, { ...legacy, id: 'b', sugar: 'less' }, { ...legacy, id: 'c', drinkType: 'water', sugar: 'normal' }, { ...legacy, id: 'd', sugar: 'lots' }] })));
+  assert.equal('sugar' in r.entries[0], false);
+  assert.equal(r.entries[1].sugar, 'less');
+  assert.equal('sugar' in r.entries[2], false);
+  assert.equal('sugar' in r.entries[3], false);
+  assert.equal(r.entries.length, 4);
+  const switched = hydration.normalizeEntry({ ...r.entries[1], drinkType: 'water' });
+  assert.equal('sugar' in switched, false);
+  assert.deepEqual(hydration.sanitizeData(JSON.parse(JSON.stringify(r))).entries, r.entries);
+});
+
+test('date-aware targets: accepted bonus only on its day, dismissed ignored, invalid dropped', () => {
+  const day = date(2026, 3, 10);
+  const data = hydration.sanitizeData({ settings: { dailyTargetMl: 2500 }, stepTargets: {
+    [hydration.dateKey(day)]: { status: 'accepted', bonusMl: 300, baseMl: 2000, steps: 6500, decidedAt: 1 },
+    [hydration.dateKey(day + 86400000)]: { status: 'dismissed', bonusMl: 0, baseMl: 2500, steps: 4000, decidedAt: 1 },
+    bad: { status: 'accepted', bonusMl: 300, baseMl: 2000 },
+    '2026-03-01': { status: 'accepted', bonusMl: 9000, baseMl: 2000 },
+  } });
+  assert.equal(hydration.targetForDay(data, day), 2300);
+  assert.equal(hydration.targetForDay(data, day + 86400000), 2500);
+  assert.equal(Object.keys(data.stepTargets).length, 2);
+});
+
+test('step recommendation is conservative and capped', () => {
+  assert.equal(activity.stepBonusMl(1999, 2500), 0);
+  assert.equal(activity.stepBonusMl(4100, 2500), 200);
+  assert.equal(activity.stepBonusMl(40000, 2500), 500);
+  assert.equal(activity.stepBonusMl(40000, 4800), 200);
+  assert.equal(activity.stepBonusMl(40000, 5000), 0);
+  const acc = { status: 'accepted', bonusMl: 200, baseMl: 2500, steps: 4000, decidedAt: 1 };
+  assert.equal(activity.pendingRecommendation(5000, 2500, acc), 0);
+  assert.equal(activity.pendingRecommendation(6000, 2500, acc), 300);
+  assert.equal(activity.pendingRecommendation(20000, 2500, { ...acc, status: 'dismissed' }), 0);
+  assert.equal(activity.pendingRecommendation(6000, 3000, acc), 300, 'uses accepted base, not a changed manual base');
+});
+
+test('android foreground step sessions never overcount and reset per day', () => {
+  let s = activity.sanitizeStepState({ date: '2026-03-10', steps: 1200 }, '2026-03-10');
+  s = activity.startSession(s, '2026-03-10');
+  s = activity.applyWatchReading(s, '2026-03-10', 30);
+  s = activity.applyWatchReading(s, '2026-03-10', 80);
+  assert.equal(s.steps, 1280);
+  s = activity.startSession(s, '2026-03-10'); // resume: watcher restarts at 0
+  s = activity.applyWatchReading(s, '2026-03-10', 10);
+  assert.equal(s.steps, 1290);
+  s = activity.applyWatchReading(s, '2026-03-11', 25);
+  assert.equal(s.date, '2026-03-11');
+  assert.equal(s.steps, 15);
+  assert.equal(activity.sanitizeStepState({ date: '2026-03-10', steps: 500 }, '2026-03-11').steps, 0);
+  assert.equal(activity.sanitizeStepState({ date: '2026-03-11', steps: -4 }, '2026-03-11').steps, 0);
+});
+
+test('family snapshot: 14 local days, zero days included, aggregates only', () => {
+  const now = date(2026, 3, 20);
+  const entries = [
+    { id: '1', drinkType: 'tea', amountMl: 300, timestamp: now, sugar: 'normal' },
+    { id: '2', drinkType: 'water', amountMl: 200, timestamp: now - 3600000 },
+    { id: '3', drinkType: 'water', amountMl: 999, timestamp: now - 20 * 86400000 },
+  ];
+  const days = family.buildFamilyDays(entries, () => 2500, now);
+  assert.equal(days.length, 14);
+  assert.equal(days[13].date, '2026-03-20');
+  assert.equal(days[13].totalMl, 500);
+  assert.equal(days[0].date, '2026-03-07');
+  assert.equal(days.filter((d) => d.totalMl === 0).length, 13);
+  assert.deepEqual(Object.keys(days[0]).sort(), ['date', 'targetMl', 'totalMl']);
+  const after = family.buildFamilyDays(entries.slice(1), () => 2500, now);
+  assert.notEqual(family.snapshotSignature('t', days), family.snapshotSignature('t', after));
+  assert.equal(family.isValidUsername('Ab'), false);
+  assert.equal(family.isValidUsername(family.normalizeUsername(' @Satria_01 ')), true);
+});
+
+test('demo family reducer: self, duplicate, cross request, reminder throttle', () => {
+  let st = family.createDemoFamily(date(2026, 3, 20));
+  assert.ok(family.demoFamilyReduce(st, { action: 'request', username: 'satria_demo' }).error);
+  assert.ok(family.demoFamilyReduce(st, { action: 'request', username: 'rina_ibu' }).error);
+  let r = family.demoFamilyReduce(st, { action: 'request', username: 'nadia_adik' });
+  assert.equal(r.state.dashboard.connections.find((c) => c.username === 'nadia_adik').status, 'accepted');
+  r = family.demoFamilyReduce(st, { action: 'remind', connectionId: 'demo-c1' }, 1000);
+  assert.ok(!r.error);
+  assert.ok(family.demoFamilyReduce(r.state, { action: 'remind', connectionId: 'demo-c1' }, 2000).error);
+  assert.ok(family.demoFamilyReduce(st, { action: 'set_sharing', enabled: true }).error);
+  const off = family.demoFamilyReduce(st, { action: 'set_sharing', enabled: false }).state.dashboard;
+  assert.equal(off.consentToken, null);
+  assert.equal(family.canSeeProgress(off, off.connections[0]), false);
+});
+
+test('demo finance reconciles to Rp22.000 and simulates withdrawals idempotently', () => {
+  let f = finance.createDemoFinance(date(2026, 3, 20));
+  assert.equal(f.totalIdr, 22000);
+  assert.equal(f.commissions.filter((c) => c.level === 1).reduce((s, c) => s + c.amountIdr, 0), 20000);
+  assert.equal(f.commissions.filter((c) => c.level === 2).reduce((s, c) => s + c.amountIdr, 0), 2000);
+  for (const c of f.commissions) assert.equal(c.amountIdr, finance.commissionFor(c.level, c.period));
+  assert.deepEqual([finance.commissionFor(1, 1), finance.commissionFor(1, 2), finance.commissionFor(1, 12), finance.commissionFor(1, 13)], [10000, 5000, 5000, 0]);
+  assert.deepEqual([finance.commissionFor(2, 1), finance.commissionFor(2, 6), finance.commissionFor(2, 7)], [2000, 2000, 0]);
+  assert.equal(f.availableIdr, 17000);
+  assert.ok(finance.demoFinanceReduce(f, { action: 'request', simulationAcknowledged: true, amountIdr: 999, bank: 'Bank Contoh A', accountLast4: '1234' }).error);
+  assert.ok(finance.demoFinanceReduce(f, { action: 'request', simulationAcknowledged: true, amountIdr: 17001, bank: 'Bank Contoh A', accountLast4: '1234' }).error);
+  const req = { action: 'request', simulationAcknowledged: true, requestId: 'r1', amountIdr: 7000, bank: 'Bank Contoh A', accountLast4: '4321' };
+  f = finance.demoFinanceReduce(f, req).finance;
+  f = finance.demoFinanceReduce(f, req).finance;
+  assert.equal(f.reservedIdr, 7000);
+  assert.equal(f.availableIdr, 10000);
+  f = finance.demoFinanceReduce(f, { action: 'fail', simulationAcknowledged: true, withdrawalId: 'r1' }).finance;
+  assert.equal(f.availableIdr, 17000);
+  assert.ok(finance.demoFinanceReduce(f, { action: 'succeed', simulationAcknowledged: true, withdrawalId: 'r1' }).error);
+  assert.equal(finance.maskAccount('4321'), '•••• 4321');
+});
+
+test('dismissing a higher tier keeps the earlier accepted bonus and silences the day', () => {
+  const acc = { status: 'accepted', bonusMl: 200, baseMl: 2500, steps: 4000, decidedAt: 1 };
+  const next = activity.dismissDecision(acc, 2500, 8000, 2);
+  assert.equal(next.status, 'accepted');
+  assert.equal(next.bonusMl, 200);
+  assert.equal(next.suppressed, true);
+  assert.equal(activity.pendingRecommendation(20000, 2500, next), 0);
+  const day = date(2026, 4, 1);
+  const data = hydration.sanitizeData(JSON.parse(JSON.stringify({ stepTargets: { [hydration.dateKey(day)]: next } })));
+  assert.equal(data.stepTargets[hydration.dateKey(day)].suppressed, true);
+  assert.equal(hydration.targetForDay(data, day), 2700);
+  const fresh = activity.dismissDecision(undefined, 2500, 4000, 3);
+  assert.equal(fresh.status, 'dismissed');
+  assert.equal(activity.pendingRecommendation(9000, 2500, fresh), 0);
+});
+
+test('weekly insight uses date-aware per-day targets', () => {
+  const insights = require(path.join(output, 'insights.js'));
+  const mon = date(2026, 3, 2);
+  const entries = [0, 1].map((i) => ({ id: String(i), drinkType: 'water', amountMl: 2700, timestamp: mon + i * 86400000 }));
+  const targetFor = (t) => (hydration.startOfDay(t) === hydration.startOfDay(mon) ? 3000 : 2500);
+  const w = insights.weeklyInsight(entries, targetFor, 1, mon + 3 * 86400000);
+  assert.equal(w.daysMet, 1);
+  const flat = insights.weeklyInsight(entries, 2500, 1, mon + 3 * 86400000);
+  assert.equal(flat.daysMet, 2);
+  assert.ok(w.avgTarget > flat.avgTarget);
 });

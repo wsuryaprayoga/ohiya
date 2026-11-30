@@ -2,6 +2,7 @@ import React from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { useAppIdentity } from '@/context/AppIdentityContext';
 import { Image } from 'expo-image';
+import { Feather } from '@expo/vector-icons';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Redirect, Tabs, useRouter } from 'expo-router';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
@@ -12,9 +13,9 @@ import { DutaCrown } from '@/components/DutaCrown';
 
 const TABS = [
   { name: 'home', label: 'Hari ini', on: require('@/assets/figma/home-imgWaterDrop.svg'), off: require('@/assets/figma/profile-imgWaterDrop1.svg'), sf: 'drop', w: 18, h: 23 },
-  { name: 'history', label: 'Riwayat', on: require('@/assets/figma/history-imgClock.svg'), off: require('@/assets/figma/home-imgClock.svg'), sf: 'clock', w: 23, h: 23 },
+  { name: 'performa', label: 'Performa', on: require('@/assets/figma/insights-imgLineChart.svg'), off: require('@/assets/figma/home-imgLineChart.svg'), sf: 'chart.xyaxis.line', sfOn: 'chart.xyaxis.line', w: 22, h: 22 },
   { name: 'duta', label: 'Duta', on: null, off: null, sf: 'crown', w: 24, h: 20 },
-  { name: 'insights', label: 'Wawasan', on: require('@/assets/figma/insights-imgLineChart.svg'), off: require('@/assets/figma/home-imgLineChart.svg'), sf: 'chart.xyaxis.line', w: 22, h: 22 },
+  { name: 'keluarga', label: 'Keluarga', on: null, off: null, sf: 'person.2', w: 22, h: 22 },
   { name: 'profile', label: 'Profile', on: require('@/assets/figma/profile-imgProfile.svg'), off: require('@/assets/figma/home-imgProfile.svg'), sf: 'person', w: 22, h: 22 },
 ] as const;
 
@@ -23,7 +24,7 @@ function NativeTabLayout() {
     <NativeTabs tintColor={palette.blue}>
       {TABS.map((t) => (
         <NativeTabs.Trigger key={t.name} name={t.name}>
-          <NativeTabs.Trigger.Icon sf={{ default: t.sf, selected: `${t.sf}.fill` as never }} />
+          <NativeTabs.Trigger.Icon sf={{ default: t.sf, selected: ('sfOn' in t ? t.sfOn : `${t.sf}.fill`) as never }} />
           <NativeTabs.Trigger.Label>{t.label}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
       ))}
@@ -53,7 +54,9 @@ function OhiyaTabBar({ index }: { index: number }) {
             <View style={[styles.circle, on && styles.circleOn]}>
               {t.on && t.off
                 ? <Image source={on ? t.on : t.off} style={{ width: t.w, height: t.h }} contentFit="contain" />
-                : <DutaCrown on={on} size={t.w} />}
+                : t.name === 'duta'
+                  ? <DutaCrown on={on} size={t.w} />
+                  : <Feather name="users" size={20} color={on ? palette.white : palette.blue} />}
             </View>
             <T w={on ? 'regular' : 'light'} numberOfLines={1} style={[styles.label, on && { color: palette.navy }]}>{t.label}</T>
           </Press>
