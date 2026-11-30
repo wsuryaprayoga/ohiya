@@ -12,7 +12,7 @@ export function StepsCompact() {
   const st = useSteps();
   const short = st.status === 'active' ? null
     : st.status === 'checking' ? 'Memeriksa...'
-    : st.status === 'unsupported' ? 'Langkah tidak didukung'
+    : st.status === 'unsupported' ? 'Langkah tidak tersedia'
     : st.status === 'blocked' ? 'Izin langkah mati'
     : st.status === 'error' ? 'Sensor error'
     : 'Hitung langkah';
@@ -70,6 +70,8 @@ export function StepsCard({ onToast }: { onToast: (msg: string, ok: boolean) => 
     }
   })();
 
+  if (st.status === 'unsupported' && Platform.OS === 'web') return null;
+
   return (
     <View style={styles.root} testID="steps-card">
       <View style={styles.row}>
@@ -114,7 +116,7 @@ export function StepsCard({ onToast }: { onToast: (msg: string, ok: boolean) => 
 }
 
 const styles = StyleSheet.create({
-  compact: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 32, maxWidth: '100%' },
+  compact: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 36, maxWidth: '100%' },
   cityLike: { fontSize: 12, color: palette.gray, flexShrink: 1 },
   root: { marginTop: 6, backgroundColor: palette.mist, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: palette.mistBorder },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },

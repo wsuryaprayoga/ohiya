@@ -88,7 +88,7 @@ export default function Home() {
           </View>
         </View>
 
-        <WeatherHeader name={name} date={fmtLongDate(Date.now())} belowLocation={<StepsCompact />} />
+        <WeatherHeader name={name} date={fmtLongDate(Date.now())} stepsControl={<StepsCompact />} />
         <StepsCard onToast={(m, ok) => toast.show(m, ok ? 'ok' : 'err')} />
 
         <View style={{ marginTop: 18 }}>

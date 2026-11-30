@@ -6,7 +6,7 @@ import { useLocalWeather } from '@/hooks/useLocalWeather';
 import { weatherCondition } from '@/lib/weather';
 import { Dialog, Press, T } from './ui';
 
-export function WeatherHeader({ name, date, belowLocation }: { name: string; date: string; belowLocation?: React.ReactNode }) {
+export function WeatherHeader({ name, date, stepsControl }: { name: string; date: string; stepsControl?: React.ReactNode }) {
   const weather = useLocalWeather();
   const [consent, setConsent] = useState(false);
   const data = weather.data;
@@ -18,15 +18,15 @@ export function WeatherHeader({ name, date, belowLocation }: { name: string; dat
         <T w="medium" style={styles.hello} numberOfLines={1}>
           Halo, <T w="medium" style={{ color: palette.blueBright }}>{name}!</T>
         </T>
-        <View style={styles.locCol}>
-        <Press testID="weather-location" disabled={weather.loading} onPress={() => data || weather.message ? void weather.refresh() : setConsent(true)} style={styles.city} accessibilityLabel={data?.city ? `Perbarui cuaca ${data.city}` : 'Aktifkan lokasi untuk cuaca'}>
-          <MaterialCommunityIcons name="map-marker" color={palette.blue} size={19} />
-          <T style={styles.cityText} numberOfLines={2}>{weather.loading ? 'Mencari…' : data?.city ?? (data ? 'Kota belum tersedia' : 'Lokasi')}</T>
-        </Press>
-        {belowLocation}
-        </View>
       </View>
       <T style={styles.date}>{date}</T>
+      <View style={styles.localControls}>
+        <Press testID="weather-location" disabled={weather.loading} onPress={() => data || weather.message ? void weather.refresh() : setConsent(true)} style={[styles.contextItem, styles.city]} accessibilityLabel={data?.city ? `Perbarui cuaca ${data.city}` : 'Aktifkan lokasi untuk cuaca'}>
+          <MaterialCommunityIcons name="map-marker" color={palette.blue} size={19} />
+          <T style={styles.cityText} numberOfLines={1}>{weather.loading ? 'Mencari…' : data?.city ?? (data ? 'Kota belum tersedia' : 'Lokasi')}</T>
+        </Press>
+        {stepsControl ? <View style={[styles.contextItem, styles.stepsItem]}>{stepsControl}</View> : null}
+      </View>
       {weather.loading ? (
         <View style={styles.conditions}><ActivityIndicator size="small" color={palette.blue} /><T style={styles.description}>Mencari lokasi dan cuaca…</T></View>
       ) : data && condition ? (
@@ -66,12 +66,14 @@ export function WeatherHeader({ name, date, belowLocation }: { name: string; dat
 
 const styles = StyleSheet.create({
   root: { marginTop: 18 },
-  greeting: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  greeting: { flexDirection: 'row', alignItems: 'center' },
   hello: { fontSize: 28, flex: 1, color: palette.navy },
-  date: { fontSize: 13, color: palette.gray, marginTop: 4, marginBottom: 4 },
-  locCol: { maxWidth: '42%', alignItems: 'flex-start' },
-  city: { flexDirection: 'row', alignItems: 'center', maxWidth: '100%', minHeight: 36, gap: 2 },
-  cityText: { fontSize: 12, color: palette.gray, flexShrink: 1 },
+  date: { fontSize: 13, color: palette.gray, marginTop: 4, marginBottom: 6 },
+  localControls: { flexDirection: 'row', gap: 8, marginBottom: 4 },
+  contextItem: { flex: 1, minWidth: 0, backgroundColor: palette.mist, borderRadius: 12, paddingHorizontal: 8, minHeight: 38, justifyContent: 'center' },
+  city: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  cityText: { flex: 1, fontSize: 12, color: palette.gray },
+  stepsItem: { alignItems: 'flex-start' },
   conditions: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 40 },
   description: { color: palette.gray, fontSize: 13 },
   refresh: { minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },

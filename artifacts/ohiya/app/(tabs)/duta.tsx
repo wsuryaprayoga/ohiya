@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
-import { Platform, Share, StyleSheet, TextInput, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Feather } from '@expo/vector-icons';
+import { Platform, ScrollView, Share, StyleSheet, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts, palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
@@ -26,6 +28,10 @@ export default function DutaScreen() {
   const { user } = useAppIdentity();
   const { settings } = useHydration();
   const duta = useDuta();
+  const router = useRouter();
+  const { width: windowWidth } = useWindowDimensions();
+  const guideSlider = useRef<ScrollViewInstance | null>(null);
+  const [guideIndex, setGuideIndex] = useState(0);
   const { dashboard: d, months, setMonths } = duta;
   const toast = useToast();
   const [joinOpen, setJoinOpen] = useState(false);
@@ -39,6 +45,8 @@ export default function DutaScreen() {
   const m = d?.membership;
   const firstTime = !m?.joinedAt;
   const canEnroll = !!m && !m.active;
+  const guideWidth = Math.max(240, windowWidth - 40);
+  const openGuide = (topic: 'syarat' | 'starter-pack') => router.push({ pathname: '/duta-guide', params: { topic } });
 
   const activate = async () => {
     setJoinError(null);
@@ -88,6 +96,61 @@ export default function DutaScreen() {
       >
         <T w="light" style={{ fontSize: 14, color: palette.gray }}>Program Duta</T>
         <T w="medium" style={styles.title} numberOfLines={2}>{name}</T>
+
+        <View accessibilityLabel="Panduan Program Duta" style={styles.guideSliderWrap}>
+          <ScrollView
+            ref={guideSlider}
+            horizontal
+            pagingEnabled={false}
+            snapToInterval={guideWidth + 12}
+            snapToAlignment="start"
+            decelerationRate="fast"
+            disableIntervalMomentum
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 12 }}
+            onMomentumScrollEnd={(event) => setGuideIndex(Math.min(1, Math.round(event.nativeEvent.contentOffset.x / (guideWidth + 12))))}
+          >
+            <GuideBanner
+              width={guideWidth}
+              icon="clipboard"
+              eyebrow="MULAI DARI SINI"
+              title="Syarat Duta dan Pendaftaran"
+              description="Pahami langkah bergabung, persetujuan data, dan aturan simulasi."
+              action="Baca syarat"
+              onPress={() => openGuide('syarat')}
+              testID="duta-guide-terms"
+            />
+            <GuideBanner
+              width={guideWidth}
+              icon="package"
+              eyebrow="PANDUAN PRAKTIS"
+              title="Starter Pack Duta"
+              description="Kenali Ohiya, siapkan kode referral, lalu bagikan secara sukarela."
+              action="Lihat starter pack"
+              onPress={() => openGuide('starter-pack')}
+              testID="duta-guide-starter-pack"
+              second
+            />
+          </ScrollView>
+          <View style={styles.guidePager} accessibilityLabel="Pilihan banner panduan">
+            {[0, 1].map((index) => (
+              <Press
+                key={index}
+                testID={`duta-guide-page-${index + 1}`}
+                accessibilityLabel={`Tampilkan banner ${index + 1} dari 2`}
+                accessibilityState={{ selected: guideIndex === index }}
+                onPress={() => {
+                  setGuideIndex(index);
+                  guideSlider.current?.scrollTo({ x: index * (guideWidth + 12), animated: true });
+                }}
+                style={styles.guidePageTarget}
+              >
+                <View style={[styles.guideDot, guideIndex === index && styles.guideDotActive]} />
+              </Press>
+            ))}
+            <T style={styles.guidePagerLabel}>{guideIndex + 1} / 2</T>
+          </View>
+        </View>
 
         {duta.isDemo ? (
           <View style={styles.demoNotice}>
@@ -266,6 +329,31 @@ export default function DutaScreen() {
   );
 }
 
+function GuideBanner({
+  width, icon, eyebrow, title, description, action, onPress, testID, second = false,
+}: {
+  width: number; icon: React.ComponentProps<typeof Feather>['name']; eyebrow: string; title: string;
+  description: string; action: string; onPress: () => void; testID: string; second?: boolean;
+}) {
+  return (
+    <LinearGradient
+      colors={second ? [palette.blueDeep, palette.cobalt] : [palette.gradStart, palette.gradEnd]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={[styles.guideBanner, { width }]}
+    >
+      <View style={styles.guideIcon}><Feather name={icon} size={19} color={palette.blueDeep} /></View>
+      <T w="medium" style={styles.guideEyebrow}>{eyebrow}</T>
+      <T w="semibold" style={styles.guideTitle}>{title}</T>
+      <T style={styles.guideDescription}>{description}</T>
+      <Press testID={testID} onPress={onPress} style={styles.guideAction}>
+        <T w="medium" style={styles.guideActionText}>{action}</T>
+        <Feather name="arrow-up-right" size={15} color={palette.white} />
+      </Press>
+    </LinearGradient>
+  );
+}
+
 function Stat({ label, value, active, pct, color }: { label: string; value: number; active: number; pct: number; color: string }) {
   const p = Math.max(0, Math.min(100, pct));
   return (
@@ -299,6 +387,19 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: palette.white },
   content: { paddingHorizontal: 20, paddingBottom: 40 },
   title: { fontSize: 28, color: palette.navy, marginBottom: 14 },
+  guideSliderWrap: { marginBottom: 14 },
+  guideBanner: { minHeight: 204, borderRadius: 20, padding: 16, justifyContent: 'flex-start', overflow: 'hidden' },
+  guideIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: palette.white, alignItems: 'center', justifyContent: 'center', marginBottom: 9 },
+  guideEyebrow: { fontSize: 10, letterSpacing: 1, color: palette.white, opacity: 0.86 },
+  guideTitle: { color: palette.white, fontSize: 20, lineHeight: 25, marginTop: 2 },
+  guideDescription: { color: palette.white, opacity: 0.92, fontSize: 12, lineHeight: 17, marginTop: 4, maxWidth: 290 },
+  guideAction: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 'auto', paddingTop: 10 },
+  guideActionText: { color: palette.white, fontSize: 13 },
+  guidePager: { height: 26, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7, marginTop: 5 },
+  guidePageTarget: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  guideDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.mistBorder },
+  guideDotActive: { width: 19, backgroundColor: palette.blue },
+  guidePagerLabel: { fontSize: 10, color: palette.slate, marginLeft: 2 },
   demoNotice: { marginTop: 2, marginBottom: 14, backgroundColor: palette.mist, borderWidth: 1, borderColor: palette.mistBorder, borderRadius: 18, padding: 16 },
   hero: { borderRadius: 22, padding: 18 },
   heroCrown: { width: 40, height: 40, borderRadius: 20, backgroundColor: palette.white, alignItems: 'center', justifyContent: 'center' },
