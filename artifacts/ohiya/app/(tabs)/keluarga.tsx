@@ -86,13 +86,6 @@ export default function Keluarga() {
         <T w="medium" style={styles.h1}>Keluarga</T>
         <T style={styles.lead}>Saling lihat progres minum harian dan kirim pengingat. Catatan rinci tetap di ponselmu.</T>
 
-        {fam.isDemo ? (
-          <View style={styles.notice}>
-            <Feather name="info" size={15} color={palette.blueDeep} />
-            <T style={styles.noticeText}>Mode demo: anggota dan permintaan di bawah adalah data contoh lokal. Tidak ada pencarian akun nyata atau pengiriman ke server.</T>
-          </View>
-        ) : null}
-
         {fam.isStale ? (
           <View style={[styles.notice, { backgroundColor: palette.dangerSoft, borderColor: palette.danger }]}>
             <Feather name="wifi-off" size={15} color={palette.danger} />
@@ -226,7 +219,7 @@ export default function Keluarga() {
 
             <View style={styles.card}>
               <T w="medium" style={styles.h2}>Tambah koneksi</T>
-              <T style={styles.body}>Cari dengan username yang persis sama. {fam.isDemo ? `Contoh: ${DEMO_DIRECTORY.join(', ')}.` : ''}</T>
+              {!fam.isDemo ? <T style={styles.body}>Cari dengan username yang persis sama.</T> : null}
               <View style={styles.inputRow}>
                 <T style={styles.at}>@</T>
                 <TextInput testID="family-search" value={searchDraft} onChangeText={(v) => setSearchDraft(v.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24))} autoCapitalize="none" autoCorrect={false} returnKeyType="search" onSubmitEditing={submitSearch} placeholder="username" placeholderTextColor="#a9b4bf" style={styles.input} />

@@ -103,15 +103,6 @@ export default function DutaScreen() {
         <T w="light" style={{ fontSize: 14, color: palette.gray }}>Program Duta</T>
         <T w="medium" style={styles.title} numberOfLines={2}>{name}</T>
 
-        {duta.isDemo ? (
-          <View style={styles.demoNotice}>
-            <T w="medium" style={{ fontSize: 16, color: palette.navy }}>Pratinjau UI demo</T>
-            <T style={{ fontSize: 13, color: palette.gray, marginTop: 6, lineHeight: 19 }}>
-              Angka dan kode Duta di bawah hanya data contoh. Tidak ada keanggotaan atau komisi nyata, dan perubahan tidak disimpan.
-            </T>
-          </View>
-        ) : null}
-
         {duta.isLoading && !d ? (
           <View style={{ gap: 14, marginTop: 16 }}>
             <Skeleton style={{ height: 150, borderRadius: 22 }} />
@@ -406,7 +397,6 @@ const styles = StyleSheet.create({
   guideDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.mistBorder },
   guideDotActive: { width: 19, backgroundColor: palette.blue },
   guidePagerLabel: { fontSize: 10, color: palette.slate, marginLeft: 2 },
-  demoNotice: { marginTop: 2, marginBottom: 14, backgroundColor: palette.mist, borderWidth: 1, borderColor: palette.mistBorder, borderRadius: 18, padding: 16 },
   hero: { borderRadius: 22, padding: 18 },
   heroCrown: { width: 40, height: 40, borderRadius: 20, backgroundColor: palette.white, alignItems: 'center', justifyContent: 'center' },
   heroDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.3)', marginVertical: 14 },
