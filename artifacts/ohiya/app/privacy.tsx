@@ -26,11 +26,11 @@ const SECTIONS = [
   },
   {
     title: 'Keluarga (opsional, dapat dicabut)',
-    body: 'Keluarga memakai username unik yang kamu pilih; koneksi hanya terbentuk jika kedua pihak menyetujui permintaan, dan pencarian hanya mencocokkan username persis. Jika kamu secara eksplisit mengaktifkan berbagi, server menyimpan ringkasan 14 hari terakhir berisi tanggal, total mililiter per hari, dan target harian. Waktu minum terakhir adalah izin tambahan yang terpisah dan hanya ditampilkan jika kamu dan koneksi yang sudah diterima sama-sama menyetujuinya. Tidak dikirim: jenis minuman, gula, catatan rinci, langkah, lokasi, profil tubuh, atau email. Pengingat push hanya dikirim ketika pengirim dan penerima sama-sama berbagi, penerima mengaktifkan notifikasi, dan perangkat memiliki token push. Token hanya disimpan untuk pengiriman, tidak ditampilkan atau dicatat di log; notifikasi dapat dimatikan dan token dihapus saat keluar. Mematikan berbagi langsung mencabut akses dan menghapus ringkasan yang tidak lagi diperlukan.',
+    body: 'Keluarga memakai username unik yang kamu pilih; koneksi hanya terbentuk jika kedua pihak menyetujui permintaan, dan pencarian hanya mencocokkan username persis. Mengirim atau menerima permintaan berarti menyetujui berbagi khusus dengan pasangan itu: server menyimpan ringkasan 14 hari terakhir berupa tanggal, total mililiter, target harian, dan jam minum terakhir. Anggota lain tidak dapat melihat data pasangan ini. Tidak dikirim: jenis minuman, gula, catatan rinci, langkah, lokasi, profil tubuh, atau email. Putuskan koneksi untuk menghentikan berbagi dan menghapus ringkasan yang tidak lagi diperlukan.',
   },
   {
     title: 'Pengiriman notifikasi Keluarga',
-    body: 'Expo Push memproses token perangkat untuk meneruskan pengingat umum, tanpa username atau isi catatan hidrasi di pesan notifikasi. Bunyi mengikuti pengaturan notifikasi, mode senyap, dan Jangan Ganggu perangkat. Mencabut izin menghentikan pengiriman berikutnya, tetapi tidak dapat menarik pesan yang sudah diterima layanan push. Mode demo hanya menyimulasikan nudge di perangkat ini.',
+    body: 'Nudge dapat dikirim kepada koneksi Keluarga yang sudah diterima. Expo Push memproses token perangkat untuk meneruskan pengingat umum, tanpa username atau isi catatan hidrasi di pesan notifikasi. Bunyi mengikuti pengaturan notifikasi, mode senyap, dan Jangan Ganggu perangkat. Notifikasi push dapat dimatikan dari halaman Notifikasi. Mode demo hanya menyimulasikan nudge di perangkat ini.',
   },
   {
     title: 'Program Duta dan status aktivitas',

@@ -43,8 +43,12 @@ export interface FamilyConnection {
   username: string;
   direction: FamilyConnectionDirection;
   status: FamilyConnectionStatus;
+  /** This user explicitly consented to sharing with this connection */
+  mySharingConsent: boolean;
+  /** The other user explicitly consented to sharing with this connection */
+  peerSharingConsent: boolean;
   sharingEnabled: boolean;
-  /** The peer has separately consented to sharing last drink times */
+  /** Both users consented to sharing daily summaries and last drink times with each other */
   sharingLastDrinkTime: boolean;
   /** The peer has at least one registered push device */
   pushEnabled: boolean;
@@ -95,10 +99,9 @@ export type FamilyActionInputAction = typeof FamilyActionInputAction[keyof typeo
 
 export const FamilyActionInputAction = {
   set_profile: 'set_profile',
-  set_sharing: 'set_sharing',
-  set_last_drink_consent: 'set_last_drink_consent',
   request: 'request',
   accept: 'accept',
+  set_connection_consent: 'set_connection_consent',
   reject: 'reject',
   cancel: 'cancel',
   disconnect: 'disconnect',

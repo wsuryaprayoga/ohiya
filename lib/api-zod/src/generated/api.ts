@@ -32,8 +32,10 @@ export const GetFamilyDashboardResponse = zod.object({
   "username": zod.string(),
   "direction": zod.enum(['incoming', 'outgoing']),
   "status": zod.enum(['pending', 'accepted']),
+  "mySharingConsent": zod.boolean().describe('This user explicitly consented to sharing with this connection'),
+  "peerSharingConsent": zod.boolean().describe('The other user explicitly consented to sharing with this connection'),
   "sharingEnabled": zod.boolean(),
-  "sharingLastDrinkTime": zod.boolean().describe('The peer has separately consented to sharing last drink times'),
+  "sharingLastDrinkTime": zod.boolean().describe('Both users consented to sharing daily summaries and last drink times with each other'),
   "pushEnabled": zod.boolean().describe('The peer has at least one registered push device'),
   "days": zod.array(zod.object({
   "date": zod.string().regex(getFamilyDashboardResponseConnectionsItemDaysItemDateRegExp),
@@ -81,7 +83,7 @@ export const familyActionBodyUsernameMax = 24;
 
 
 export const FamilyActionBody = zod.object({
-  "action": zod.enum(['set_profile', 'set_sharing', 'set_last_drink_consent', 'request', 'accept', 'reject', 'cancel', 'disconnect', 'remind', 'read_reminders']),
+  "action": zod.enum(['set_profile', 'request', 'accept', 'set_connection_consent', 'reject', 'cancel', 'disconnect', 'remind', 'read_reminders']),
   "username": zod.string().min(familyActionBodyUsernameMin).max(familyActionBodyUsernameMax).optional(),
   "connectionId": zod.uuid().optional(),
   "enabled": zod.boolean().optional(),
@@ -109,8 +111,10 @@ export const FamilyActionResponse = zod.object({
   "username": zod.string(),
   "direction": zod.enum(['incoming', 'outgoing']),
   "status": zod.enum(['pending', 'accepted']),
+  "mySharingConsent": zod.boolean().describe('This user explicitly consented to sharing with this connection'),
+  "peerSharingConsent": zod.boolean().describe('The other user explicitly consented to sharing with this connection'),
   "sharingEnabled": zod.boolean(),
-  "sharingLastDrinkTime": zod.boolean().describe('The peer has separately consented to sharing last drink times'),
+  "sharingLastDrinkTime": zod.boolean().describe('Both users consented to sharing daily summaries and last drink times with each other'),
   "pushEnabled": zod.boolean().describe('The peer has at least one registered push device'),
   "days": zod.array(zod.object({
   "date": zod.string().regex(familyActionResponseConnectionsItemDaysItemDateRegExp),

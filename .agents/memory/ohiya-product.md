@@ -39,8 +39,8 @@ The user selected both demo and real accounts for the Performa, Duta, steps, and
 
 **How to apply:** Treat family progress sharing as an explicit, revocable aggregate-only exception to device-local storage. Do not upload detailed drinks, sugar choices, location, or body data for this feature; keep demo connections separate from real accounts.
 
-The user wants Keluarga to show connected members rather than a personal achievement card, including username, today's volume, and last drink time. Nudge should notify even when the receiving app is closed.
+The user wants Keluarga to show connected members rather than a personal achievement card, including username, today's volume, and last drink time. Family sharing is limited to the directly connected pair: sending and accepting a request each records that person's consent to share the daily summary and last-drink time with that one partner. The server retains only dates, daily total, target, and last-drink time for up to 14 days; detailed drinks, sugar, steps, location, and body data stay local. Disconnecting revokes pair access. Received nudges and push controls belong in Home's Notifications screen; sending a nudge remains on the connected member's card.
 
-**Why:** The user explicitly requested the family-focused layout and selected “Meski aplikasi tertutup” for nudge behavior.
+**Why:** The user explicitly chose pair-only visibility, aggregate plus last-drink-time sharing, and incoming push nudges in Home notifications.
 
-**How to apply:** Keep detailed logs local; last drink time needs a separate, mutual, revocable opt-in. Demo has one clearly marked sample connection and local nudge simulation only; never represent demo nudges as real push delivery.
+**How to apply:** Show a clear consent disclosure when a request is sent or accepted; never reveal progress until both sides consent for that pair. Keep the demo connection local and never represent demo nudges as real push delivery.

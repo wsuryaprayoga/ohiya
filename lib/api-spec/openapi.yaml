@@ -475,14 +475,16 @@ components:
         lastDrinkAt: { type: [string, "null"], format: date-time }
     FamilyConnection:
       type: object
-      required: [id, username, direction, status, sharingEnabled, sharingLastDrinkTime, pushEnabled, days, syncedAt]
+      required: [id, username, direction, status, mySharingConsent, peerSharingConsent, sharingEnabled, sharingLastDrinkTime, pushEnabled, days, syncedAt]
       properties:
         id: { type: string }
         username: { type: string }
         direction: { type: string, enum: [incoming, outgoing] }
         status: { type: string, enum: [pending, accepted] }
+        mySharingConsent: { type: boolean, description: This user explicitly consented to sharing with this connection }
+        peerSharingConsent: { type: boolean, description: The other user explicitly consented to sharing with this connection }
         sharingEnabled: { type: boolean }
-        sharingLastDrinkTime: { type: boolean, description: The peer has separately consented to sharing last drink times }
+        sharingLastDrinkTime: { type: boolean, description: Both users consented to sharing daily summaries and last drink times with each other }
         pushEnabled: { type: boolean, description: The peer has at least one registered push device }
         days: { type: array, items: { $ref: "#/components/schemas/FamilyDay" } }
         syncedAt: { type: [string, "null"] }
@@ -519,7 +521,7 @@ components:
       additionalProperties: false
       required: [action]
       properties:
-        action: { type: string, enum: [set_profile, set_sharing, set_last_drink_consent, request, accept, reject, cancel, disconnect, remind, read_reminders] }
+        action: { type: string, enum: [set_profile, request, accept, set_connection_consent, reject, cancel, disconnect, remind, read_reminders] }
         username: { type: string, minLength: 3, maxLength: 24 }
         connectionId: { type: string, format: uuid }
         enabled: { type: boolean }

@@ -4,14 +4,15 @@ import { addDays, dateKey, HydrationEntry, startOfDay, TARGET_MAX, TARGET_MIN } 
 export interface FDay { date: string; totalMl: number; targetMl: number; lastDrinkAt: string | null }
 export interface FConnection {
   id: string; username: string; direction: 'incoming' | 'outgoing'; status: 'pending' | 'accepted';
-   sharingEnabled: boolean; sharingLastDrinkTime: boolean; pushEnabled: boolean; days: FDay[]; syncedAt: string | null;
+  mySharingConsent: boolean; peerSharingConsent: boolean;
+  sharingEnabled: boolean; sharingLastDrinkTime: boolean; pushEnabled: boolean; days: FDay[]; syncedAt: string | null;
 }
 export interface FReminder { id: string; username: string; createdAt: string; read: boolean; pushStatus: 'queued' | 'failed' }
 export interface FDashboard {
   username: string | null; sharingEnabled: boolean; sharingLastDrinkTime: boolean; pushEnabled: boolean; consentToken: string | null; revision: number;
   connections: FConnection[]; reminders: FReminder[]; serverTime: string; retentionDays: number;
 }
-export type FAction = 'set_profile' | 'set_sharing' | 'set_last_drink_consent' | 'request' | 'accept' | 'reject' | 'cancel' | 'disconnect' | 'remind' | 'read_reminders';
+export type FAction = 'set_profile' | 'request' | 'accept' | 'set_connection_consent' | 'reject' | 'cancel' | 'disconnect' | 'remind' | 'read_reminders';
 export interface FInput { action: FAction; username?: string; connectionId?: string; enabled?: boolean; consentAcknowledged?: boolean }
 
 export const USERNAME_RE = /^[a-z0-9_]{3,24}$/;
@@ -81,7 +82,7 @@ export function createDemoFamily(now = Date.now()): DemoFamilyState {
       username: 'satria_demo', sharingEnabled: true, sharingLastDrinkTime: true, pushEnabled: false, consentToken: 'demo-token-2', revision: 2, retentionDays: 14,
       serverTime: new Date(now).toISOString(),
       connections: [
-        { id: 'demo-c1', username: 'rina_ibu', direction: 'outgoing', status: 'accepted', sharingEnabled: true, sharingLastDrinkTime: true, pushEnabled: true, days: demoDays(0, now, 2250), syncedAt: iso(42 * 60000) },
+        { id: 'demo-c1', username: 'rina_ibu', direction: 'outgoing', status: 'accepted', mySharingConsent: true, peerSharingConsent: true, sharingEnabled: true, sharingLastDrinkTime: true, pushEnabled: true, days: demoDays(0, now, 2250), syncedAt: iso(42 * 60000) },
       ],
       reminders: [{ id: 'demo-r1', username: 'rina_ibu', createdAt: iso(25 * 60000), read: false, pushStatus: 'queued' }],
     },
@@ -101,17 +102,8 @@ export function demoFamilyReduce(state: DemoFamilyState, input: FInput, now = Da
       if (DEMO_DIRECTORY.includes(u)) return { state, error: 'Username sudah dipakai.' };
       return next({ username: u });
     }
-    case 'set_sharing': {
-      if (input.enabled && input.consentAcknowledged !== true) return { state, error: 'Persetujuan berbagi diperlukan.' };
-      const enabled = Boolean(input.enabled);
-      return next({ sharingEnabled: enabled, sharingLastDrinkTime: enabled ? d.sharingLastDrinkTime : false, consentToken: enabled ? `demo-token-${d.revision + 1}` : null, revision: d.revision + 1 });
-    }
-    case 'set_last_drink_consent': {
-      if (input.enabled && input.consentAcknowledged !== true) return { state, error: 'Persetujuan waktu minum terakhir diperlukan.' };
-      if (input.enabled && !d.sharingEnabled) return { state, error: 'Aktifkan berbagi ringkasan terlebih dahulu.' };
-      return next({ sharingLastDrinkTime: Boolean(input.enabled), consentToken: `demo-token-${d.revision + 1}`, revision: d.revision + 1 });
-    }
     case 'request': {
+      if (input.consentAcknowledged !== true) return { state, error: 'Persetujuan berbagi khusus koneksi ini diperlukan.' };
       if (!d.username) return { state, error: 'Atur username terlebih dahulu.' };
       const u = normalizeUsername(input.username ?? '');
       if (u === d.username) return { state, error: 'Tidak bisa terhubung dengan diri sendiri.' };
@@ -119,14 +111,23 @@ export function demoFamilyReduce(state: DemoFamilyState, input: FInput, now = Da
       const existing = d.connections.find((c) => c.username === u);
       if (existing?.status === 'accepted' || existing?.direction === 'outgoing') return { state, error: 'Sudah terhubung atau permintaan sudah dikirim.' };
       if (existing && existing.direction === 'incoming') {
-        return next({ connections: d.connections.map((c) => (c.id === existing.id ? { ...c, status: 'accepted', sharingEnabled: true, sharingLastDrinkTime: true, days: demoDays(3, now, 2500), syncedAt: new Date(now).toISOString() } : c)) });
+        return next({ connections: d.connections.map((c) => (c.id === existing.id ? { ...c, status: 'accepted', mySharingConsent: true, peerSharingConsent: true, sharingEnabled: true, sharingLastDrinkTime: true, days: demoDays(3, now, 2500), syncedAt: new Date(now).toISOString() } : c)) });
       }
-      return next({ connections: [...d.connections, { id: `demo-${now}`, username: u, direction: 'outgoing', status: 'pending', sharingEnabled: false, sharingLastDrinkTime: false, pushEnabled: false, days: [], syncedAt: null }] });
+      return next({ connections: [...d.connections, { id: `demo-${now}`, username: u, direction: 'outgoing', status: 'pending', mySharingConsent: true, peerSharingConsent: false, sharingEnabled: false, sharingLastDrinkTime: false, pushEnabled: false, days: [], syncedAt: null }] });
     }
     case 'accept': {
       const c = conn(input.connectionId);
       if (!c || c.direction !== 'incoming' || c.status !== 'pending') return { state, error: 'Permintaan tidak ditemukan.' };
-      return next({ connections: d.connections.map((x) => (x.id === c.id ? { ...x, status: 'accepted', sharingEnabled: true, sharingLastDrinkTime: true, days: demoDays(3, now, 2500), syncedAt: new Date(now).toISOString() } : x)) });
+      if (input.consentAcknowledged !== true) return { state, error: 'Persetujuan berbagi khusus koneksi ini diperlukan.' };
+      return next({ connections: d.connections.map((x) => (x.id === c.id ? { ...x, status: 'accepted', mySharingConsent: true, peerSharingConsent: true, sharingEnabled: true, sharingLastDrinkTime: true, days: demoDays(3, now, 2500), syncedAt: new Date(now).toISOString() } : x)) });
+    }
+    case 'set_connection_consent': {
+      const c = conn(input.connectionId);
+      if (!c || c.status !== 'accepted') return { state, error: 'Koneksi tidak ditemukan.' };
+      if (input.enabled !== true || input.consentAcknowledged !== true) return { state, error: 'Persetujuan berbagi khusus koneksi ini diperlukan.' };
+      return next({ connections: d.connections.map((x) => (x.id === c.id
+        ? { ...x, mySharingConsent: true, peerSharingConsent: true, sharingEnabled: true, sharingLastDrinkTime: true, days: demoDays(3, now, 2500), syncedAt: new Date(now).toISOString() }
+        : x)) });
     }
     case 'reject':
     case 'cancel':
@@ -140,7 +141,6 @@ export function demoFamilyReduce(state: DemoFamilyState, input: FInput, now = Da
     case 'remind': {
       const c = conn(input.connectionId);
       if (!c || c.status !== 'accepted') return { state, error: 'Hanya untuk koneksi yang disetujui.' };
-      if (!d.sharingEnabled || !c.sharingEnabled) return { state, error: 'Kedua pihak perlu mengaktifkan berbagi progres.' };
       const hour = now - 3600000;
       const mine = (state.sentReminders[c.username] ?? []).filter((t) => t > hour);
       if (mine.length >= 1) return { state, error: 'Pengingat ke orang ini sudah dikirim dalam 1 jam terakhir.' };

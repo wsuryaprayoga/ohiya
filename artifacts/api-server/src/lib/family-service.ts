@@ -3,7 +3,7 @@ import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { db, familyProfiles, familyConnections, familyDays, familyReminders, familyActionEvents, familyPushDevices, familyPushReceipts, type FamilyProfile } from "@workspace/db";
 import type { FamilyActionInput, FamilyProgressInput } from "@workspace/api-zod";
 import { DomainError } from "./domain-error";
-import { FAMILY_LAST_DRINK_CONSENT_VERSION, FAMILY_RETENTION_DAYS, familyDateBounds, familyPair, normalizedUsername, USERNAME_PATTERN, validFamilyDays } from "./family-rules";
+import { FAMILY_CONNECTION_SHARE_CONSENT_VERSION, FAMILY_LAST_DRINK_CONSENT_VERSION, FAMILY_RETENTION_DAYS, familyDateBounds, familyPair, normalizedUsername, USERNAME_PATTERN, validFamilyDays } from "./family-rules";
 import { deliverFamilyNudge } from "./family-push";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -37,9 +37,14 @@ async function clearUnneededLastDrinkTimes(tx: Tx) {
       join family_profiles as peer on peer.user_id =
         case when c.low_user_id = owner.user_id then c.high_user_id else c.low_user_id end
       where owner.user_id = d.user_id and c.status = 'accepted'
-        and owner.sharing_enabled and peer.sharing_enabled
-        and owner.last_drink_consent_version = ${FAMILY_LAST_DRINK_CONSENT_VERSION}
-        and peer.last_drink_consent_version = ${FAMILY_LAST_DRINK_CONSENT_VERSION}
+        and (
+          (c.low_consent_version = ${FAMILY_CONNECTION_SHARE_CONSENT_VERSION}
+            and c.high_consent_version = ${FAMILY_CONNECTION_SHARE_CONSENT_VERSION})
+          or (c.low_consent_version = 0 and c.high_consent_version = 0
+            and owner.sharing_enabled and peer.sharing_enabled
+            and owner.last_drink_consent_version = ${FAMILY_LAST_DRINK_CONSENT_VERSION}
+            and peer.last_drink_consent_version = ${FAMILY_LAST_DRINK_CONSENT_VERSION})
+        )
     )
   `);
 }
@@ -60,14 +65,52 @@ async function enforceActionLimit(tx: Tx, userId: string, peerId: string, kind: 
   return event.id;
 }
 async function clearUnneededDays(tx: Tx, userId: string) {
-  const [accepted] = await tx.select({ id: familyConnections.id }).from(familyConnections)
-    .where(and(ownConnections(userId), eq(familyConnections.status, "accepted"))).limit(1);
-  if (!accepted) {
+  const self = await ensureProfile(tx, userId);
+  const links = await tx.select().from(familyConnections).where(and(
+    ownConnections(userId), eq(familyConnections.status, "accepted"),
+  ));
+  const peerIds = links.map((link) => link.lowUserId === userId ? link.highUserId : link.lowUserId);
+  const peers = peerIds.length
+    ? await tx.select().from(familyProfiles).where(inArray(familyProfiles.userId, peerIds))
+    : [];
+  const hasSharingPeer = links.some((link) => {
+    const peer = peers.find((candidate) => candidate.userId === (link.lowUserId === userId ? link.highUserId : link.lowUserId));
+    return Boolean(peer && connectionSharesSummary(link, self, peer));
+  });
+  if (!hasSharingPeer) {
     await tx.delete(familyDays).where(eq(familyDays.userId, userId));
     // Invalidate any snapshot that was queued before disconnect.
     await tx.update(familyProfiles).set({ syncedAt: null, consentToken: randomUUID(), revision: 0 })
       .where(eq(familyProfiles.userId, userId));
   }
+}
+function ownPairConsent(link: typeof familyConnections.$inferSelect, userId: string) {
+  return (link.lowUserId === userId ? link.lowConsentVersion : link.highConsentVersion) === FAMILY_CONNECTION_SHARE_CONSENT_VERSION;
+}
+function peerPairConsent(link: typeof familyConnections.$inferSelect, userId: string) {
+  return (link.lowUserId === userId ? link.highConsentVersion : link.lowConsentVersion) === FAMILY_CONNECTION_SHARE_CONSENT_VERSION;
+}
+function connectionSharesSummary(link: typeof familyConnections.$inferSelect, self: FamilyProfile, peer: FamilyProfile) {
+  const pairConsent = link.lowConsentVersion === FAMILY_CONNECTION_SHARE_CONSENT_VERSION &&
+    link.highConsentVersion === FAMILY_CONNECTION_SHARE_CONSENT_VERSION;
+  const legacyConsent = link.lowConsentVersion === 0 && link.highConsentVersion === 0 &&
+    self.sharingEnabled && peer.sharingEnabled;
+  return link.status === "accepted" && (pairConsent || legacyConsent);
+}
+function connectionSharesLastDrink(link: typeof familyConnections.$inferSelect, self: FamilyProfile, peer: FamilyProfile) {
+  const pairConsent = link.lowConsentVersion === FAMILY_CONNECTION_SHARE_CONSENT_VERSION &&
+    link.highConsentVersion === FAMILY_CONNECTION_SHARE_CONSENT_VERSION;
+  const legacyConsent = link.lowConsentVersion === 0 && link.highConsentVersion === 0 &&
+    self.sharingEnabled && peer.sharingEnabled &&
+    self.lastDrinkConsentVersion === FAMILY_LAST_DRINK_CONSENT_VERSION &&
+    peer.lastDrinkConsentVersion === FAMILY_LAST_DRINK_CONSENT_VERSION;
+  return connectionSharesSummary(link, self, peer) && (pairConsent || legacyConsent);
+}
+async function rotateSnapshots(tx: Tx, userIds: string[]) {
+  const uniqueIds = [...new Set(userIds)];
+  if (!uniqueIds.length) return;
+  await tx.update(familyProfiles).set({ consentToken: randomUUID(), revision: 0, syncedAt: null })
+    .where(inArray(familyProfiles.userId, uniqueIds));
 }
 async function dashboard(tx: Tx, userId: string) {
   const self = await ensureProfile(tx, userId);
@@ -79,28 +122,36 @@ async function dashboard(tx: Tx, userId: string) {
     ? await tx.select({ userId: familyPushDevices.userId }).from(familyPushDevices).where(inArray(familyPushDevices.userId, pushOwnerIds))
     : [];
   const pushEnabledIds = new Set(pushDevices.map((d) => d.userId));
-  const lastDrinkEnabled = (p: FamilyProfile) => p.lastDrinkConsentVersion === FAMILY_LAST_DRINK_CONSENT_VERSION;
-  const visibleIds = self.sharingEnabled
-    ? links.filter((c) => c.status === "accepted").map((c) => c.lowUserId === userId ? c.highUserId : c.lowUserId)
-      .filter((id) => profiles.some((p) => p.userId === id && p.sharingEnabled))
-    : [];
+  const shareByLink = new Map(links.map((link) => {
+    const peerId = link.lowUserId === userId ? link.highUserId : link.lowUserId;
+    const peer = profiles.find((candidate) => candidate.userId === peerId);
+    return [link.id, peer ? {
+      summary: connectionSharesSummary(link, self, peer),
+      lastDrink: connectionSharesLastDrink(link, self, peer),
+    } : { summary: false, lastDrink: false }] as const;
+  }));
+  const visibleIds = links.filter((link) => shareByLink.get(link.id)?.summary)
+    .map((link) => link.lowUserId === userId ? link.highUserId : link.lowUserId);
   const daily = visibleIds.length ? await tx.select().from(familyDays)
     .where(and(inArray(familyDays.userId, visibleIds), gte(familyDays.date, familyDateBounds().start))) : [];
   const received = await tx.select().from(familyReminders).where(eq(familyReminders.recipientId, userId))
     .orderBy(desc(familyReminders.createdAt)).limit(50);
   return {
-    username: self.username, sharingEnabled: self.sharingEnabled,
-    sharingLastDrinkTime: lastDrinkEnabled(self), pushEnabled: pushEnabledIds.has(userId),
+    username: self.username, sharingEnabled: visibleIds.length > 0,
+    sharingLastDrinkTime: [...shareByLink.values()].some((share) => share.lastDrink), pushEnabled: pushEnabledIds.has(userId),
     consentToken: self.consentToken,
     revision: self.revision, serverTime: new Date().toISOString(), retentionDays: FAMILY_RETENTION_DAYS,
     connections: links.map((c) => {
       const peer = profiles.find((p) => p.userId === (c.lowUserId === userId ? c.highUserId : c.lowUserId))!;
-      const visible = visibleIds.includes(peer.userId);
-      const showLastDrink = visible && lastDrinkEnabled(self) && lastDrinkEnabled(peer);
+      const visible = Boolean(shareByLink.get(c.id)?.summary);
+      const showLastDrink = Boolean(shareByLink.get(c.id)?.lastDrink);
       return {
         id: c.id, username: peer.username!, direction: c.requesterId === userId ? "outgoing" : "incoming",
-        status: c.status, sharingEnabled: visible,
-        sharingLastDrinkTime: visible && lastDrinkEnabled(peer),
+        status: c.status,
+        mySharingConsent: ownPairConsent(c, userId),
+        peerSharingConsent: peerPairConsent(c, userId),
+        sharingEnabled: visible,
+        sharingLastDrinkTime: showLastDrink,
         pushEnabled: c.status === "accepted" && pushEnabledIds.has(peer.userId),
         days: visible ? daily.filter((d) => d.userId === peer.userId).map(({ date, totalMl, targetMl, lastDrinkAt }) => ({
           date, totalMl, targetMl, lastDrinkAt: showLastDrink ? lastDrinkAt?.toISOString() ?? null : null,
@@ -137,41 +188,9 @@ export async function performFamilyAction(userId: string, data: FamilyActionInpu
       const [used] = await tx.select().from(familyProfiles).where(eq(familyProfiles.username, username));
       if (used && used.userId !== userId) throw new DomainError(409, "Username sudah digunakan.");
       await tx.update(familyProfiles).set({ username }).where(eq(familyProfiles.userId, userId));
-    } else if (data.action === "set_sharing") {
-      if (typeof data.enabled !== "boolean" || (data.enabled && data.consentAcknowledged !== true))
-        throw new DomainError(400, "Setujui berbagi tanggal, total, dan target harian selama 14 hari.");
-      if (!self.username) throw new DomainError(400, "Atur username terlebih dahulu.");
-      if (self.sharingEnabled !== data.enabled) {
-        await tx.update(familyProfiles).set({
-          sharingEnabled: data.enabled,
-          ...(data.enabled ? {} : { lastDrinkConsentVersion: 0 }),
-          consentToken: randomUUID(), revision: 0, syncedAt: null,
-        }).where(eq(familyProfiles.userId, userId));
-        await tx.delete(familyDays).where(eq(familyDays.userId, userId));
-      }
-      if (!data.enabled) {
-        await tx.delete(familyReminders)
-          .where(or(eq(familyReminders.senderId, userId), eq(familyReminders.recipientId, userId)));
-        const devices = await tx.select({ token: familyPushDevices.expoPushToken }).from(familyPushDevices)
-          .where(eq(familyPushDevices.userId, userId));
-        if (devices.length) await tx.delete(familyPushReceipts)
-          .where(inArray(familyPushReceipts.expoPushToken, devices.map((d) => d.token)));
-        await tx.delete(familyPushDevices).where(eq(familyPushDevices.userId, userId));
-      }
-    } else if (data.action === "set_last_drink_consent") {
-      if (typeof data.enabled !== "boolean" || (data.enabled && data.consentAcknowledged !== true))
-        throw new DomainError(400, "Konfirmasi persetujuan waktu minum terakhir diperlukan.");
-      if (data.enabled && !self.sharingEnabled)
-        throw new DomainError(409, "Aktifkan berbagi ringkasan harian terlebih dahulu.");
-      const nextVersion = data.enabled ? FAMILY_LAST_DRINK_CONSENT_VERSION : 0;
-      if (self.lastDrinkConsentVersion !== nextVersion) {
-        await tx.update(familyProfiles).set({
-          lastDrinkConsentVersion: nextVersion,
-          consentToken: randomUUID(), revision: 0, syncedAt: null,
-        }).where(eq(familyProfiles.userId, userId));
-        if (!data.enabled) await tx.update(familyDays).set({ lastDrinkAt: null }).where(eq(familyDays.userId, userId));
-      }
     } else if (data.action === "request") {
+      if (data.consentAcknowledged !== true)
+        throw new DomainError(400, "Setujui berbagi ringkasan dan jam minum terakhir hanya dengan koneksi ini.");
       if (!self.username) throw new DomainError(400, "Atur username terlebih dahulu.");
       const username = normalizedUsername(data.username ?? "");
       if (!USERNAME_PATTERN.test(username)) throw new DomainError(400, "Username tidak valid.");
@@ -188,7 +207,11 @@ export async function performFamilyAction(userId: string, data: FamilyActionInpu
       if (own.length >= 50 || peers.length >= 50)
         throw new DomainError(429, "Batas koneksi atau permintaan tercapai. Coba nanti.");
       await enforceActionLimit(tx, userId, peer.userId, "request");
-      await tx.insert(familyConnections).values({ lowUserId, highUserId, requesterId: userId });
+      await tx.insert(familyConnections).values({
+        lowUserId, highUserId, requesterId: userId,
+        lowConsentVersion: userId === lowUserId ? FAMILY_CONNECTION_SHARE_CONSENT_VERSION : 0,
+        highConsentVersion: userId === highUserId ? FAMILY_CONNECTION_SHARE_CONSENT_VERSION : 0,
+      });
     } else if (data.action === "read_reminders") {
       await tx.update(familyReminders).set({ read: true }).where(eq(familyReminders.recipientId, userId));
     } else {
@@ -200,20 +223,39 @@ export async function performFamilyAction(userId: string, data: FamilyActionInpu
       if (data.action === "accept" || data.action === "reject") {
         if (link.status !== "pending" || link.requesterId === userId) throw new DomainError(409, "Permintaan ini tidak dapat ditanggapi.");
         if (data.action === "accept") {
-          await tx.update(familyConnections).set({ status: "accepted" }).where(eq(familyConnections.id, link.id));
+          if (data.consentAcknowledged !== true)
+            throw new DomainError(400, "Setujui berbagi ringkasan dan jam minum terakhir hanya dengan koneksi ini.");
+          await tx.update(familyConnections).set({
+            status: "accepted",
+            ...(userId === link.lowUserId
+              ? { lowConsentVersion: FAMILY_CONNECTION_SHARE_CONSENT_VERSION }
+              : { highConsentVersion: FAMILY_CONNECTION_SHARE_CONSENT_VERSION }),
+          }).where(eq(familyConnections.id, link.id));
+          await rotateSnapshots(tx, [userId, peerId]);
         } else await tx.delete(familyConnections).where(eq(familyConnections.id, link.id));
+      } else if (data.action === "set_connection_consent") {
+        if (link.status !== "accepted") throw new DomainError(409, "Persetujuan hanya dapat diperbarui untuk koneksi yang diterima.");
+        if (typeof data.enabled !== "boolean" || (data.enabled && data.consentAcknowledged !== true))
+          throw new DomainError(400, "Konfirmasi berbagi ringkasan dan jam terakhir untuk koneksi ini.");
+        await tx.update(familyConnections).set({
+          ...(userId === link.lowUserId
+            ? { lowConsentVersion: data.enabled ? FAMILY_CONNECTION_SHARE_CONSENT_VERSION : -1 }
+            : { highConsentVersion: data.enabled ? FAMILY_CONNECTION_SHARE_CONSENT_VERSION : -1 }),
+        }).where(eq(familyConnections.id, link.id));
+        await rotateSnapshots(tx, [userId, peerId]);
+        await clearUnneededDays(tx, userId);
+        await clearUnneededDays(tx, peerId);
       } else if (data.action === "cancel") {
         if (link.status !== "pending" || link.requesterId !== userId) throw new DomainError(403, "Hanya pengirim dapat membatalkan permintaan.");
         await tx.delete(familyConnections).where(eq(familyConnections.id, link.id));
       } else if (data.action === "disconnect") {
         if (link.status !== "accepted") throw new DomainError(409, "Koneksi belum diterima.");
         await tx.delete(familyConnections).where(eq(familyConnections.id, link.id));
+        await rotateSnapshots(tx, [userId, peerId]);
         await clearUnneededDays(tx, userId);
         await clearUnneededDays(tx, peerId);
       } else if (data.action === "remind") {
-        const [peer] = await tx.select().from(familyProfiles).where(eq(familyProfiles.userId, peerId));
-        if (link.status !== "accepted" || !self.sharingEnabled || !peer.sharingEnabled)
-          throw new DomainError(403, "Pengingat hanya untuk koneksi diterima yang sama-sama berbagi.");
+        if (link.status !== "accepted") throw new DomainError(403, "Pengingat hanya untuk koneksi yang diterima.");
         const [device] = await tx.select({ token: familyPushDevices.expoPushToken }).from(familyPushDevices)
           .where(eq(familyPushDevices.userId, peerId)).limit(1);
         if (!device) throw new DomainError(409, "Penerima belum mengaktifkan notifikasi di perangkat. Nudge tidak dikirim.");
@@ -224,7 +266,7 @@ export async function performFamilyAction(userId: string, data: FamilyActionInpu
         nudge = { id: created.id, eventId };
       }
     }
-    if (["set_sharing", "set_last_drink_consent", "disconnect"].includes(data.action)) {
+    if (["set_connection_consent", "disconnect", "accept"].includes(data.action)) {
       await clearUnneededLastDrinkTimes(tx);
     }
     return { dashboard: await dashboard(tx, userId), nudge };
@@ -248,19 +290,22 @@ export async function syncFamilyProgress(userId: string, data: FamilyProgressInp
   await db.transaction(async (tx) => {
     await lock(tx);
     const self = await ensureProfile(tx, userId);
-    if (!self.sharingEnabled || self.consentToken !== data.consentToken)
-      throw new DomainError(403, "Persetujuan berbagi telah berubah. Muat ulang pengaturan Keluarga.");
+    if (self.consentToken !== data.consentToken)
+      throw new DomainError(403, "Persetujuan berbagi telah berubah. Muat ulang halaman Keluarga.");
     if (self.revision !== data.revision) throw new DomainError(409, "Ringkasan lebih baru tersedia. Muat ulang sebelum sinkronisasi.");
-    const [accepted] = await tx.select({ id: familyConnections.id }).from(familyConnections)
-      .where(and(ownConnections(userId), eq(familyConnections.status, "accepted"))).limit(1);
-    if (!accepted) throw new DomainError(403, "Belum ada koneksi yang diterima.");
     const acceptedLinks = await tx.select().from(familyConnections)
       .where(and(ownConnections(userId), eq(familyConnections.status, "accepted")));
     const peerIds = acceptedLinks.map((c) => c.lowUserId === userId ? c.highUserId : c.lowUserId);
-    const [consentingPeer] = peerIds.length ? await tx.select({ id: familyProfiles.userId }).from(familyProfiles)
-      .where(and(inArray(familyProfiles.userId, peerIds), eq(familyProfiles.sharingEnabled, true),
-        eq(familyProfiles.lastDrinkConsentVersion, FAMILY_LAST_DRINK_CONSENT_VERSION))).limit(1) : [];
-    const publishTime = self.lastDrinkConsentVersion === FAMILY_LAST_DRINK_CONSENT_VERSION && Boolean(consentingPeer);
+    const peers = peerIds.length ? await tx.select().from(familyProfiles).where(inArray(familyProfiles.userId, peerIds)) : [];
+    const summaryLinks = acceptedLinks.filter((link) => {
+      const peer = peers.find((candidate) => candidate.userId === (link.lowUserId === userId ? link.highUserId : link.lowUserId));
+      return Boolean(peer && connectionSharesSummary(link, self, peer));
+    });
+    if (!summaryLinks.length) throw new DomainError(403, "Belum ada koneksi yang menyetujui berbagi progres.");
+    const publishTime = summaryLinks.some((link) => {
+      const peer = peers.find((candidate) => candidate.userId === (link.lowUserId === userId ? link.highUserId : link.lowUserId));
+      return Boolean(peer && connectionSharesLastDrink(link, self, peer));
+    });
     if (!publishTime && data.days.some((d) => d.lastDrinkAt != null))
       throw new DomainError(403, "Waktu minum terakhir memerlukan persetujuan baru dari kedua pihak.");
     await cleanup(tx);

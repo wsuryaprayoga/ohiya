@@ -65,6 +65,8 @@ function migrateDemoFamily(raw: string | null, now: number): DemoFamilyState {
       .filter((c) => c.id !== 'demo-c2' && c.id !== 'demo-c3')
       .map((c) => ({
         ...c,
+        mySharingConsent: Boolean((c as { mySharingConsent?: boolean }).mySharingConsent ?? c.sharingEnabled),
+        peerSharingConsent: Boolean((c as { peerSharingConsent?: boolean }).peerSharingConsent ?? c.sharingEnabled),
         sharingLastDrinkTime: c.username === 'rina_ibu' ? true : Boolean((c as { sharingLastDrinkTime?: boolean }).sharingLastDrinkTime),
         pushEnabled: c.username === 'rina_ibu' ? true : Boolean((c as { pushEnabled?: boolean }).pushEnabled),
         days: (c.id === 'demo-c1' && !c.days.some((d) => d.date === dateKey(now))
@@ -320,7 +322,7 @@ export function FamilyProvider({ children }: { children: React.ReactNode }) {
     try {
       const next = await action.mutateAsync({ data: input });
       queryClient.setQueryData(queryKey, next);
-      if (input.action === 'set_sharing' || input.action === 'set_last_drink_consent') {
+      if (input.action === 'accept' || input.action === 'set_connection_consent' || input.action === 'disconnect') {
         lastSig.current = null;
         revokedToken.current = null;
       }

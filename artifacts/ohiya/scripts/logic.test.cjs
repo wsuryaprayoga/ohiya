@@ -218,16 +218,15 @@ test('demo family reducer: self, duplicate, cross request, reminder throttle', (
   assert.equal(st.dashboard.pushEnabled, false);
   assert.ok(family.demoFamilyReduce(st, { action: 'request', username: 'satria_demo' }).error);
   assert.ok(family.demoFamilyReduce(st, { action: 'request', username: 'rina_ibu' }).error);
-  let r = family.demoFamilyReduce(st, { action: 'request', username: 'nadia_adik' });
+  let r = family.demoFamilyReduce(st, { action: 'request', username: 'nadia_adik', consentAcknowledged: true });
   assert.equal(r.state.dashboard.connections.find((c) => c.username === 'nadia_adik').status, 'pending');
   r = family.demoFamilyReduce(st, { action: 'remind', connectionId: 'demo-c1' }, 1000);
   assert.ok(!r.error);
   assert.ok(family.demoFamilyReduce(r.state, { action: 'remind', connectionId: 'demo-c1' }, 2000).error);
-  assert.ok(family.demoFamilyReduce(st, { action: 'set_sharing', enabled: true }).error);
-  const off = family.demoFamilyReduce(st, { action: 'set_sharing', enabled: false }).state.dashboard;
-  assert.equal(off.consentToken, null);
-  assert.equal(family.canSeeProgress(off, off.connections[0]), false);
-  assert.ok(family.demoFamilyReduce({ ...st, dashboard: off }, { action: 'remind', connectionId: 'demo-c1' }, 1000).error);
+  assert.ok(family.demoFamilyReduce(st, { action: 'set_connection_consent', connectionId: 'demo-c1', enabled: true }).error);
+  const disconnected = family.demoFamilyReduce(st, { action: 'disconnect', connectionId: 'demo-c1' }).state.dashboard;
+  assert.equal(disconnected.connections.length, 0, 'disconnect removes pair-specific access');
+  assert.ok(family.demoFamilyReduce({ ...st, dashboard: disconnected }, { action: 'remind', connectionId: 'demo-c1' }, 1000).error);
 });
 
 test('demo finance reconciles to Rp22.000 and simulates withdrawals idempotently', () => {

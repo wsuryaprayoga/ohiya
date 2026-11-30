@@ -48,7 +48,7 @@ function NativeFamilyNotificationRouting() {
     const id = response.notification.request.identifier;
     if (handledResponse.current === id) return;
     handledResponse.current = id;
-    router.navigate('/(tabs)/keluarga');
+    router.navigate('/notifications');
     void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
   }, [lastResponse, router, navigation?.key]);
   return null;
@@ -63,6 +63,7 @@ function RootLayoutNav() {
       <Stack.Screen name="onboarding" options={{ animation: 'none' }} />
       <Stack.Screen name="login" options={{ animation: 'fade' }} />
       <Stack.Screen name="duta-guide" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="notifications" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
     </Stack>
   );

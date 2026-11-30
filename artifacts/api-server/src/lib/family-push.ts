@@ -65,8 +65,6 @@ export async function setFamilyPushDevice(userId: string, enabled: boolean, expo
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext('ohiya-family-v1'))`);
       await tx.insert(familyProfiles).values({ userId }).onConflictDoNothing();
-      const [profile] = await tx.select().from(familyProfiles).where(eq(familyProfiles.userId, userId));
-      if (!profile.sharingEnabled) throw new DomainError(403, "Aktifkan berbagi Keluarga sebelum menerima nudge.");
       const [existing] = await tx.select({ userId: familyPushDevices.userId }).from(familyPushDevices)
         .where(eq(familyPushDevices.expoPushToken, expoPushToken!));
       const [deviceCount] = await tx.select({ value: count() }).from(familyPushDevices)
@@ -110,11 +108,7 @@ export async function deliverFamilyNudge(senderId: string, reminderId: string) {
   ));
   if (!reminder) throw new DomainError(404, "Nudge tidak tersedia.");
   const [connection] = await tx.select().from(familyConnections).where(eq(familyConnections.id, reminder.connectionId));
-  const [sender] = await tx.select({ sharingEnabled: familyProfiles.sharingEnabled }).from(familyProfiles)
-    .where(eq(familyProfiles.userId, senderId));
-  const [recipient] = await tx.select({ sharingEnabled: familyProfiles.sharingEnabled }).from(familyProfiles)
-    .where(eq(familyProfiles.userId, reminder.recipientId));
-  if (!connection || connection.status !== "accepted" || !sender?.sharingEnabled || !recipient?.sharingEnabled) {
+  if (!connection || connection.status !== "accepted") {
     await tx.delete(familyReminders).where(eq(familyReminders.id, reminderId));
     throw new DomainError(403, "Koneksi atau persetujuan berubah. Nudge tidak dikirim.");
   }

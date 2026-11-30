@@ -24,7 +24,8 @@ const localTime = (value: string | Date | null | undefined) => value
   ? new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' }).format(value instanceof Date ? value : new Date(value))
   : 'Belum mencatat hari ini';
 
-type Confirm = { kind: 'remind' | 'disconnect' | 'reject' | 'cancel'; c: FamilyConnection } | { kind: 'stop-sharing' | 'stop-last-drink-sharing' } | null;
+type ConsentIntent = { kind: 'request'; username: string } | { kind: 'accept' | 'connection'; c: FamilyConnection } | null;
+type Confirm = { kind: 'remind' | 'disconnect' | 'reject' | 'cancel'; c: FamilyConnection } | null;
 
 export default function Keluarga() {
   const insets = useSafeAreaInsets();
@@ -35,11 +36,7 @@ export default function Keluarga() {
   const [searchDraft, setSearchDraft] = useState('');
   const [submitted, setSubmitted] = useState('');
   const [demoResult, setDemoResult] = useState<string | null | undefined>(undefined);
-  const [consentOpen, setConsentOpen] = useState(false);
-  const [consentAck, setConsentAck] = useState(false);
-  const [lastDrinkConsentOpen, setLastDrinkConsentOpen] = useState(false);
-  const [lastDrinkConsentAck, setLastDrinkConsentAck] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [consentIntent, setConsentIntent] = useState<ConsentIntent>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const topPad = Math.max(insets.top, Platform.OS === 'web' ? 67 : 0) + 12;
   const d = fam.dashboard;
@@ -69,7 +66,6 @@ export default function Keluarga() {
   const incoming = d?.connections.filter((c) => c.status === 'pending' && c.direction === 'incoming') ?? [];
   const outgoing = d?.connections.filter((c) => c.status === 'pending' && c.direction === 'outgoing') ?? [];
   const accepted = d?.connections.filter((c) => c.status === 'accepted') ?? [];
-  const unread = d?.reminders.filter((r) => !r.read) ?? [];
   const existing = found ? d?.connections.find((c) => c.username === found) : undefined;
 
   return (
@@ -113,103 +109,13 @@ export default function Keluarga() {
           </View>
         ) : (
           <>
-            <Press testID="family-settings" onPress={() => setSettingsOpen((open) => !open)} style={styles.settingsLink}>
-              <Feather name="sliders" size={15} color={palette.blueDeep} />
-              <T style={{ flex: 1, color: palette.blueDeep, fontSize: 12 }}>@{d.username} · Kelola berbagi & notifikasi</T>
-              <Feather name={settingsOpen ? 'chevron-up' : 'chevron-down'} size={16} color={palette.blueDeep} />
-            </Press>
-            {settingsOpen ? <>
-            <View style={styles.meCard}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={styles.avatar}><T w="medium" style={{ color: palette.white, fontSize: 16 }}>{d.username.slice(0, 2).toUpperCase()}</T></View>
-                <View style={{ flex: 1 }}>
-                  <T w="medium" style={{ fontSize: 17, color: palette.navy }}>@{d.username}</T>
-                  <T style={styles.small}>{d.sharingEnabled ? 'Berbagi ringkasan aktif' : 'Berbagi ringkasan mati'}</T>
-                </View>
-                <Press testID="family-sharing-toggle" accessibilityRole="switch" accessibilityState={{ checked: d.sharingEnabled }} onPress={() => (d.sharingEnabled ? setConfirm({ kind: 'stop-sharing' }) : setConsentOpen(true))} style={[styles.toggle, d.sharingEnabled && styles.toggleOn]}>
-                  <View style={[styles.knob, d.sharingEnabled && { transform: [{ translateX: 20 }] }]} />
-                </Press>
-              </View>
-              <SyncLine />
-              <View style={styles.settingRow}>
-                <View style={{ flex: 1 }}>
-                  <T w="medium" style={{ fontSize: 13, color: palette.ink }}>Bagikan waktu minum terakhir</T>
-                  <T style={styles.small}>
-                    {d.sharingLastDrinkTime ? 'Koneksi yang sama-sama setuju dapat melihat jam terakhir.' : 'Persetujuan tambahan; catatan rinci tetap di ponsel.'}
-                  </T>
-                </View>
-                <Press
-                  testID="family-last-drink-toggle"
-                  accessibilityRole="switch"
-                  accessibilityState={{ checked: d.sharingLastDrinkTime }}
-                  disabled={!d.sharingEnabled || fam.busy}
-                  onPress={() => (d.sharingLastDrinkTime ? setConfirm({ kind: 'stop-last-drink-sharing' }) : setLastDrinkConsentOpen(true))}
-                  style={[styles.toggle, d.sharingLastDrinkTime && styles.toggleOn, !d.sharingEnabled && { opacity: 0.45 }]}
-                >
-                  <View style={[styles.knob, d.sharingLastDrinkTime && { transform: [{ translateX: 20 }] }]} />
-                </Press>
-              </View>
-              {!d.sharingEnabled ? <T style={styles.small}>Aktifkan berbagi ringkasan harian terlebih dahulu.</T> : null}
-            </View>
-
-            <View style={styles.card}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Feather name="bell" size={16} color={palette.blue} />
-                <T w="medium" style={[styles.h2, { marginTop: 0, flex: 1 }]}>Nudge push</T>
-                {fam.pushEnabled ? <T style={styles.pushOn}>Aktif</T> : <T style={styles.small}>Belum aktif</T>}
-              </View>
-              <T style={styles.body}>
-                {fam.isDemo
-                  ? 'Mode demo hanya menyimulasikan nudge di aplikasi ini; tidak mengirim push ke perangkat.'
-                  : Platform.OS === 'web'
-                    ? 'Push untuk menerima nudge hanya dapat diaktifkan dari build aplikasi Android/iOS, bukan browser.'
-                    : 'Aktifkan izin notifikasi agar perangkat dapat berbunyi meski Ohiya tertutup. Bunyi tetap mengikuti pengaturan senyap dan fokus perangkat.'}
+            <View style={styles.notice}>
+              <Feather name="lock" size={15} color={palette.blueDeep} />
+              <T style={styles.noticeText}>
+                Ringkasan minum 14 hari dan jam terakhir hanya dibagikan dengan pasangan yang menerima koneksi. Jenis minuman, gula, langkah, lokasi, dan catatan rinci tetap di perangkat. Putuskan koneksi untuk menghentikan berbagi.
               </T>
-              {!fam.isDemo && Platform.OS !== 'web' ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-                  <Press
-                    testID="family-push-enable"
-                    disabled={fam.pushBusy}
-                    onPress={async () => {
-                      const error = await fam.setPushEnabled(true);
-                      toast.show(error ?? 'Perangkat didaftarkan. Pengiriman push memerlukan kredensial Expo Android/iOS yang aktif.', error ? 'err' : 'ok');
-                    }}
-                    style={[styles.pill, fam.pushBusy && { opacity: 0.6 }]}
-                  >
-                    <T w="medium" style={styles.pillText}>{fam.pushBusy ? 'Memproses...' : 'Aktifkan di perangkat ini'}</T>
-                  </Press>
-                  {fam.pushEnabled ? (
-                    <Press
-                      testID="family-push-disable"
-                      disabled={fam.pushBusy}
-                      onPress={async () => {
-                        const error = await fam.setPushEnabled(false);
-                        toast.show(error ?? 'Push dinonaktifkan di semua perangkat akun ini.', error ? 'err' : 'ok');
-                      }}
-                      style={[styles.pill, styles.ghost]}
-                    >
-                      <T w="medium" style={[styles.pillText, { color: palette.slate }]}>Matikan semua perangkat</T>
-                    </Press>
-                  ) : null}
-                </View>
-              ) : null}
             </View>
-            </> : null}
-
-            {unread.length > 0 || d.reminders.length > 0 ? (
-              <View style={styles.card}>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Feather name="bell" size={16} color={palette.blue} />
-                  <T w="medium" style={[styles.h2, { flex: 1, marginLeft: 8 }]}>Pengingat masuk {unread.length ? `(${unread.length})` : ''}</T>
-                  {unread.length ? <Press testID="family-read" onPress={() => void run({ action: 'read_reminders' }, 'Ditandai sudah dibaca')}><T style={{ color: palette.blue, fontSize: 12 }}>Tandai dibaca</T></Press> : null}
-                </View>
-                {d.reminders.slice(0, 5).map((r) => (
-                  <T key={r.id} style={[styles.body, !r.read && { color: palette.navy }]}>
-                    @{r.username} mengingatkanmu minum · {ago(r.createdAt)}{r.pushStatus === 'failed' ? ' · push tidak berhasil' : ''}
-                  </T>
-                ))}
-              </View>
-            ) : null}
+            <SyncLine />
 
             {incoming.length ? (
               <View style={styles.card}>
@@ -217,7 +123,7 @@ export default function Keluarga() {
                 {incoming.map((c) => (
                   <View key={c.id} style={styles.reqRow}>
                     <T style={{ flex: 1, fontSize: 15, color: palette.ink }}>@{c.username}</T>
-                    <Press testID={`family-accept-${c.username}`} disabled={fam.busy} onPress={() => void run({ action: 'accept', connectionId: c.id }, `Terhubung dengan @${c.username}`)} style={styles.pill}><T w="medium" style={styles.pillText}>Terima</T></Press>
+                    <Press testID={`family-accept-${c.username}`} disabled={fam.busy} onPress={() => setConsentIntent({ kind: 'accept', c })} style={styles.pill}><T w="medium" style={styles.pillText}>Terima</T></Press>
                     <Press testID={`family-reject-${c.username}`} disabled={fam.busy} onPress={() => setConfirm({ kind: 'reject', c })} style={[styles.pill, styles.ghost]}><T w="medium" style={[styles.pillText, { color: palette.slate }]}>Tolak</T></Press>
                   </View>
                 ))}
@@ -241,9 +147,9 @@ export default function Keluarga() {
                   <Press
                     testID={`family-remind-${c.username}`}
                     accessibilityLabel={`Nudge ${c.username}`}
-                    disabled={fam.busy || !d.sharingEnabled || !c.sharingEnabled || (!fam.isDemo && !c.pushEnabled)}
+                    disabled={fam.busy || (!fam.isDemo && !c.pushEnabled)}
                     onPress={() => setConfirm({ kind: 'remind', c })}
-                    style={[styles.pill, (fam.busy || !d.sharingEnabled || !c.sharingEnabled || (!fam.isDemo && !c.pushEnabled)) && { opacity: 0.45 }]}
+                    style={[styles.pill, (fam.busy || (!fam.isDemo && !c.pushEnabled)) && { opacity: 0.45 }]}
                   >
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Feather name="bell" size={13} color={palette.white} /><T w="medium" style={styles.pillText}>Nudge</T></View>
                   </Press>
@@ -261,11 +167,11 @@ export default function Keluarga() {
                       <View style={{ flex: 1 }}>
                         <T style={styles.small}>Terakhir minum</T>
                         <T w="medium" style={styles.lastDrink}>
-                          {d.sharingLastDrinkTime && c.sharingLastDrinkTime
+                          {c.sharingLastDrinkTime
                             ? (c.days.find((day) => day.date === today)?.lastDrinkAt
                             ? localTime(c.days.find((day) => day.date === today)!.lastDrinkAt)
                               : 'Belum mencatat hari ini')
-                            : 'Menunggu persetujuan kedua pihak'}
+                            : 'Belum disetujui untuk pasangan ini'}
                         </T>
                       </View>
                     </View>
@@ -274,9 +180,38 @@ export default function Keluarga() {
                   </>
                 ) : (
                   <T style={[styles.body, { marginTop: 10 }]}>
-                    {!d.sharingEnabled ? 'Aktifkan berbagi ringkasan agar kalian bisa saling melihat progres.' : !c.sharingEnabled ? `Menunggu @${c.username} mengaktifkan berbagi.` : 'Belum ada ringkasan yang disinkronkan.'}
+                    {c.mySharingConsent && !c.peerSharingConsent
+                      ? `Menunggu @${c.username} menyetujui berbagi progres.`
+                      : c.peerSharingConsent && !c.mySharingConsent
+                        ? 'Pasangan sudah setuju. Setujui berbagi untuk mulai melihat progres.'
+                        : c.sharingEnabled ? 'Belum ada ringkasan yang disinkronkan.' : 'Setujui berbagi khusus pasangan ini untuk melihat progres.'}
                   </T>
                 )}
+                {c.status === 'accepted' && !c.sharingLastDrinkTime ? (
+                  <View style={{ marginTop: 12 }}>
+                    <T style={styles.small}>
+                      {c.mySharingConsent && !c.peerSharingConsent
+                        ? `Menunggu @${c.username} menyetujui jam minum terakhir.`
+                        : c.peerSharingConsent && !c.mySharingConsent
+                          ? 'Pasangan sudah menyetujui. Setujui juga untuk saling berbagi ringkasan dan jam terakhir.'
+                          : c.sharingEnabled
+                            ? 'Persetujuan jam minum terakhir belum aktif untuk pasangan ini.'
+                            : 'Jam terakhir akan terlihat setelah kalian berdua menyetujui.'}
+                    </T>
+                    {!c.mySharingConsent ? (
+                      <Press
+                        testID={`family-consent-${c.username}`}
+                        disabled={fam.busy}
+                        onPress={() => setConsentIntent({ kind: 'connection', c })}
+                        style={[styles.pill, { alignSelf: 'flex-start', marginTop: 8 }]}
+                      >
+                        <T w="medium" style={styles.pillText}>
+                          {c.sharingEnabled ? 'Setujui jam minum terakhir' : 'Setujui berbagi progres'}
+                        </T>
+                      </Press>
+                    ) : null}
+                  </View>
+                ) : null}
               </View>
             ))}
 
@@ -296,7 +231,7 @@ export default function Keluarga() {
                     <T style={{ flex: 1, fontSize: 15, color: palette.ink }}>@{found}</T>
                     {found === d.username ? <T style={styles.small}>Ini akunmu</T>
                     : existing ? <T style={styles.small}>{existing.status === 'accepted' ? 'Sudah terhubung' : 'Permintaan tertunda'}</T>
-                    : <Press testID="family-request" disabled={fam.busy} onPress={async () => { if (await run({ action: 'request', username: found }, `Permintaan dikirim ke @${found}`)) { setSubmitted(''); setSearchDraft(''); } }} style={styles.pill}><T w="medium" style={styles.pillText}>Kirim permintaan</T></Press>}
+                    : <Press testID="family-request" disabled={fam.busy} onPress={() => setConsentIntent({ kind: 'request', username: found })} style={styles.pill}><T w="medium" style={styles.pillText}>Kirim permintaan</T></Press>}
                   </View>
                 ) : <T style={styles.small}>Username @{submitted} tidak ditemukan.</T>
               ) : null}
@@ -312,43 +247,38 @@ export default function Keluarga() {
       </KeyboardAwareScrollViewCompat>
 
       <Dialog
-        visible={consentOpen}
-        title="Berbagi ringkasan progres"
-        message={`Yang dikirim ke server: tanggal, total ml per hari, dan target harian untuk ${d?.retentionDays ?? 14} hari terakhir. Hanya terlihat oleh koneksi yang sudah disetujui dan juga berbagi. Tidak dikirim: jenis minuman, gula, jam minum, lokasi, langkah, profil tubuh, email. Mematikan berbagi langsung mencabut akses.${consentAck ? '\n\nPersetujuan dicentang.' : ''}`}
-        confirmLabel={consentAck ? 'Setuju dan aktifkan' : 'Saya setuju'}
+        visible={Boolean(consentIntent)}
+        title={consentIntent?.kind === 'request' ? 'Kirim permintaan keluarga?' : consentIntent?.kind === 'accept' ? 'Terima permintaan keluarga?' : 'Setujui berbagi untuk pasangan ini?'}
+        message={`Dengan melanjutkan, kamu setuju saling berbagi ringkasan harian dan jam minum terakhir selama maksimal ${d?.retentionDays ?? 14} hari hanya dengan ${consentIntent?.kind === 'request' ? `@${consentIntent.username}` : consentIntent ? `@${consentIntent.c.username}` : 'pasangan ini'}. Jenis minuman, gula, rincian catatan, langkah, lokasi, email, dan profil tubuh tetap di perangkat. Putuskan koneksi untuk menghentikan berbagi.`}
+        confirmLabel={consentIntent?.kind === 'request' ? 'Kirim dan setujui' : consentIntent?.kind === 'accept' ? 'Terima dan setujui' : 'Setujui untuk pasangan ini'}
         cancelLabel="Batal"
-        onCancel={() => { setConsentOpen(false); setConsentAck(false); }}
+        onCancel={() => setConsentIntent(null)}
         onConfirm={async () => {
-          if (!consentAck) { setConsentAck(true); return; }
-          setConsentOpen(false); setConsentAck(false);
-          await run({ action: 'set_sharing', enabled: true, consentAcknowledged: true }, 'Berbagi ringkasan aktif');
-        }}
-      />
-      <Dialog
-        visible={lastDrinkConsentOpen}
-        title="Bagikan jam minum terakhir?"
-        message={`Data tambahan yang dibagikan: jam minum terakhir per hari bersama tanggal, total, dan target. Hanya tampil jika kalian berdua menyetujui fitur ini. Berlaku maksimal ${d?.retentionDays ?? 14} hari. Jenis minuman, gula, catatan rinci, langkah, lokasi, email, dan profil tubuh tetap tidak dikirim. Kamu dapat mencabut persetujuan kapan saja; jam yang tersimpan akan dihapus.${lastDrinkConsentAck ? '\n\nPersetujuan dicentang.' : ''}`}
-        confirmLabel={lastDrinkConsentAck ? 'Setuju dan aktifkan' : 'Saya setuju'}
-        cancelLabel="Batal"
-        onCancel={() => { setLastDrinkConsentOpen(false); setLastDrinkConsentAck(false); }}
-        onConfirm={async () => {
-          if (!lastDrinkConsentAck) { setLastDrinkConsentAck(true); return; }
-          setLastDrinkConsentOpen(false); setLastDrinkConsentAck(false);
-          await run({ action: 'set_last_drink_consent', enabled: true, consentAcknowledged: true }, 'Berbagi waktu minum terakhir aktif');
+          const intent = consentIntent;
+          setConsentIntent(null);
+          if (!intent) return;
+          if (intent.kind === 'request') {
+            if (await run({ action: 'request', username: intent.username, consentAcknowledged: true }, `Permintaan dikirim ke @${intent.username}`)) {
+              setSubmitted('');
+              setSearchDraft('');
+            }
+          } else if (intent.kind === 'accept') {
+            await run({ action: 'accept', connectionId: intent.c.id, consentAcknowledged: true }, `Terhubung dengan @${intent.c.username}`);
+          } else {
+            await run({ action: 'set_connection_consent', connectionId: intent.c.id, enabled: true, consentAcknowledged: true }, `Berbagi aktif khusus dengan @${intent.c.username}`);
+          }
         }}
       />
       <Dialog
         visible={!!confirm}
-        title={confirm?.kind === 'remind' ? 'Kirim pengingat?' : confirm?.kind === 'disconnect' ? 'Putuskan koneksi?' : confirm?.kind === 'reject' ? 'Tolak permintaan?' : confirm?.kind === 'cancel' ? 'Batalkan permintaan?' : confirm?.kind === 'stop-last-drink-sharing' ? 'Berhenti berbagi jam minum?' : 'Berhenti berbagi?'}
+        title={confirm?.kind === 'remind' ? 'Kirim pengingat?' : confirm?.kind === 'disconnect' ? 'Putuskan koneksi?' : confirm?.kind === 'reject' ? 'Tolak permintaan?' : 'Batalkan permintaan?'}
         message={
           !confirm ? '' : confirm.kind === 'remind' ? fam.isDemo
             ? `Simulasi lokal untuk @${confirm.c.username}; tidak mengirim push atau memberi tahu perangkat lain. Maksimal 1 kali per jam.`
             : `@${confirm.c.username} akan menerima push dengan bunyi default jika izin dan kredensial perangkat aktif. Sistem operasi dapat membisukan bunyi. Maksimal 1 kali per jam.`
-          : confirm.kind === 'disconnect' ? `Kalian tidak akan bisa saling melihat progres lagi. Ringkasan yang sudah dibagikan dihapus jika tidak ada koneksi lain.`
+          : confirm.kind === 'disconnect' ? `Kalian tidak akan bisa saling melihat progres lagi. Berbagi untuk pasangan ini dihentikan. Ringkasan yang sudah dibagikan dihapus jika tidak ada koneksi lain.`
           : confirm.kind === 'reject' ? `Permintaan dari @${confirm.c.username} akan dihapus.`
-          : confirm.kind === 'cancel' ? `Permintaan ke @${confirm.c.username} dibatalkan.`
-          : confirm.kind === 'stop-last-drink-sharing' ? 'Waktu minum terakhir tidak akan lagi terlihat oleh koneksi dan jam yang tersimpan di server akan dihapus. Total harian tetap dibagikan.'
-          : 'Koneksi tidak bisa lagi melihat progresmu dan ringkasan di server dibersihkan.'
+          : `Permintaan ke @${confirm.c.username} dibatalkan.`
         }
         confirmLabel={confirm?.kind === 'remind' ? 'Kirim nudge' : 'Ya, lanjut'}
         cancelLabel="Batal"
@@ -358,9 +288,7 @@ export default function Keluarga() {
           const c = confirm;
           setConfirm(null);
           if (!c) return;
-          if (c.kind === 'stop-sharing') await run({ action: 'set_sharing', enabled: false }, 'Berbagi dimatikan');
-          else if (c.kind === 'stop-last-drink-sharing') await run({ action: 'set_last_drink_consent', enabled: false }, 'Berbagi waktu minum terakhir dimatikan');
-          else if (c.kind === 'remind') await run({ action: 'remind', connectionId: c.c.id }, fam.isDemo ? 'Nudge demo disimulasikan secara lokal.' : 'Permintaan nudge dikirim ke layanan push.');
+          if (c.kind === 'remind') await run({ action: 'remind', connectionId: c.c.id }, fam.isDemo ? 'Nudge demo disimulasikan secara lokal.' : 'Permintaan nudge dikirim ke layanan push.');
           else if ('c' in c) await run({ action: c.kind, connectionId: c.c.id }, c.kind === 'disconnect' ? 'Koneksi diputus' : c.kind === 'reject' ? 'Permintaan ditolak' : 'Permintaan dibatalkan');
         }}
       />
@@ -372,7 +300,7 @@ export default function Keluarga() {
 function SyncLine() {
   const { sync, retrySync, isDemo } = useFamily();
   const text = isDemo ? 'Simulasi lokal, tidak dikirim ke server'
-    : sync.state === 'off' ? 'Belum menyinkronkan: perlu berbagi aktif dan minimal satu koneksi disetujui'
+    : sync.state === 'off' ? 'Ringkasan hanya tersinkron setelah kalian berdua menyetujui berbagi dengan pasangan ini'
     : sync.state === 'syncing' || sync.state === 'waiting' ? 'Menyinkronkan ringkasan...'
     : sync.state === 'ok' ? `Ringkasan tersinkron ${sync.at ? ago(new Date(sync.at).toISOString()) : ''}`
     : sync.message ?? 'Sinkronisasi gagal';
@@ -426,17 +354,10 @@ const styles = StyleSheet.create({
   noticeText: { flex: 1, fontSize: 12, color: palette.blueDeep, lineHeight: 17 },
   errorCard: { backgroundColor: palette.dangerSoft, borderRadius: 18, padding: 18, alignItems: 'flex-start' },
   card: { marginTop: 12, borderWidth: 1, borderColor: palette.line, borderRadius: 18, padding: 16, backgroundColor: palette.white },
-  meCard: { backgroundColor: palette.mist, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: palette.mistBorder },
-  settingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: palette.mistBorder },
-  settingsLink: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 },
-  pushOn: { fontSize: 11, color: palette.blueDeep, backgroundColor: palette.mist, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4 },
   todaySummary: { flexDirection: 'row', gap: 12, marginTop: 14, padding: 12, borderRadius: 14, backgroundColor: palette.mist },
   todayVolume: { color: palette.navy, fontSize: 18, marginTop: 2 },
   lastDrink: { color: palette.navy, fontSize: 15, marginTop: 4 },
   avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
-  toggle: { width: 48, height: 28, borderRadius: 14, backgroundColor: palette.lockedDeep, padding: 3 },
-  toggleOn: { backgroundColor: palette.blue },
-  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: palette.white },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, borderWidth: 1, borderColor: palette.mistBorder, borderRadius: 24, paddingLeft: 14, paddingRight: 4, height: 48 },
   at: { fontSize: 16, color: palette.slate },
   input: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: palette.navy, outlineStyle: 'none' } as object,

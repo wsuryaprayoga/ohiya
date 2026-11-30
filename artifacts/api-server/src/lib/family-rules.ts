@@ -1,5 +1,6 @@
 export const FAMILY_RETENTION_DAYS = 14;
 export const FAMILY_LAST_DRINK_CONSENT_VERSION = 2;
+export const FAMILY_CONNECTION_SHARE_CONSENT_VERSION = 1;
 export const USERNAME_PATTERN = /^[a-z0-9_]{3,24}$/;
 export function normalizedUsername(value: string) {
   return value.trim().toLowerCase();

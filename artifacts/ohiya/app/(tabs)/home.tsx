@@ -14,7 +14,8 @@ import { HydrationCircle } from '@/components/HydrationCircle';
 import { LogSheet } from '@/components/LogSheet';
 import { WeatherHeader } from '@/components/WeatherHeader';
 import { StepsCard, StepsCompact } from '@/components/StepsCard';
-import { Dialog, DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, PrimaryButton, StorageBanner, T, Toast, useToast } from '@/components/ui';
+import { DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, PrimaryButton, StorageBanner, T, Toast, useToast } from '@/components/ui';
+import { useFamily } from '@/context/FamilyContext';
 
 function relLabel(t: number) {
   const d = startOfDay(t);
@@ -36,9 +37,9 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAppIdentity();
+  const { dashboard: familyDashboard } = useFamily();
   const { status, entries, settings, updateSettings, todayTarget, targetFor } = useHydration();
   const [sheet, setSheet] = useState<{ open: boolean; type: DrinkType }>({ open: false, type: 'water' });
-  const [info, setInfo] = useState<null | 'reminder'>(null);
   const toast = useToast();
 
   const today = startOfDay(Date.now());
@@ -46,6 +47,7 @@ export default function Home() {
   const streak = useMemo(() => currentStreak(entries, targetFor), [entries, targetFor]);
   const last = useMemo(() => entries.reduce<(typeof entries)[number] | null>((a, e) => (!a || e.timestamp > a.timestamp ? e : a), null), [entries]);
   const next = nextReminder(settings.reminder);
+  const unreadNudges = familyDashboard?.reminders.filter((item) => !item.read).length ?? 0;
   const name = settings.displayName || user?.firstName || 'Teman';
   const remaining = Math.max(0, todayTarget - consumed);
 
@@ -66,8 +68,9 @@ export default function Home() {
             </T>
           </LinearGradient>
           <View style={{ flexDirection: 'row', gap: 15 }}>
-            <Press testID="bell" onPress={() => setInfo('reminder')} style={styles.roundIcon} accessibilityLabel="Pengingat">
+            <Press testID="bell" onPress={() => router.navigate('/notifications')} style={styles.roundIcon} accessibilityLabel={unreadNudges ? `Notifikasi, ${unreadNudges} belum dibaca` : 'Notifikasi'}>
               <Icon src={ICONS.bellWhite} w={13} h={17} />
+              {unreadNudges > 0 ? <View style={styles.notificationDot} /> : null}
             </Press>
             <Press
               testID="sound"
@@ -109,7 +112,7 @@ export default function Home() {
               {last ? `${relLabel(last.timestamp)} ${fmtTime(last.timestamp)} - ${drinkLabel(last.drinkType)}` : 'Belum ada'}
             </T>
           </View>
-          <Press haptics="light" onPress={() => setInfo('reminder')} style={styles.infoBox}>
+          <Press haptics="light" onPress={() => router.navigate('/notifications')} style={styles.infoBox}>
             <T w="light" style={styles.infoLabel}>Jadwal berikutnya</T>
             <T style={styles.infoVal} numberOfLines={1}>{next ? `${fmtTime(next)} (${untilLabel(next)})` : 'Belum diatur'}</T>
           </Press>
@@ -145,23 +148,6 @@ export default function Home() {
         onSaved={(ok, msg) => toast.show(msg, ok ? 'ok' : 'err')}
       />
       <Toast msg={toast.msg} bottom={24} />
-      <Dialog
-        visible={info === 'reminder'}
-        title="Jadwal pengingat"
-        message={
-          settings.reminder.enabled
-            ? `Jadwal: setiap ${settings.reminder.intervalHours} jam, ${String(settings.reminder.startHour).padStart(2, '0')}:00 - ${String(settings.reminder.endHour).padStart(2, '0')}:00. Jadwal ditampilkan di dalam aplikasi saja; Ohiya! belum mengirim notifikasi ke ponselmu.`
-            : 'Jadwal pengingat belum aktif. Atur di Profile untuk melihat jadwal minum berikutnya di halaman ini.'
-        }
-        confirmLabel={settings.reminder.enabled ? 'Mengerti' : 'Atur di Profile'}
-        onConfirm={() => {
-          const go = !settings.reminder.enabled;
-          setInfo(null);
-          if (go) router.navigate('/profile');
-        }}
-        cancelLabel={settings.reminder.enabled ? undefined : 'Nanti'}
-        onCancel={() => setInfo(null)}
-      />
     </View>
   );
 }
@@ -172,6 +158,7 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   streak: { height: 35, borderRadius: 13, paddingHorizontal: 16, justifyContent: 'center', minWidth: 175 },
   roundIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
+  notificationDot: { position: 'absolute', top: -2, right: -2, width: 8, height: 8, borderRadius: 4, backgroundColor: palette.danger, borderWidth: 1, borderColor: palette.white },
   hello: { fontSize: 30, color: palette.navy, marginTop: 18 },
   date: { fontSize: 13, color: palette.gray, marginTop: 4 },
   remaining: { textAlign: 'center', color: palette.gray, fontSize: 13, marginTop: 10 },

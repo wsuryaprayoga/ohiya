@@ -11,10 +11,9 @@ export type FamilyActionInputAction = typeof FamilyActionInputAction[keyof typeo
 
 export const FamilyActionInputAction = {
   set_profile: 'set_profile',
-  set_sharing: 'set_sharing',
-  set_last_drink_consent: 'set_last_drink_consent',
   request: 'request',
   accept: 'accept',
+  set_connection_consent: 'set_connection_consent',
   reject: 'reject',
   cancel: 'cancel',
   disconnect: 'disconnect',

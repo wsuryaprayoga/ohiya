@@ -17,6 +17,9 @@ export const familyConnections = pgTable("family_connections", {
   highUserId: text("high_user_id").notNull().references(() => familyProfiles.userId),
   requesterId: text("requester_id").notNull(),
   status: text("status", { enum: ["pending", "accepted"] }).notNull().default("pending"),
+  // 0 is legacy/unset, 1 is consent, -1 is an explicit revocation for this pair.
+  lowConsentVersion: integer("low_consent_version").notNull().default(0),
+  highConsentVersion: integer("high_consent_version").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [unique("family_connection_pair").on(t.lowUserId, t.highUserId)]);
 export const familyDays = pgTable("family_days", {
