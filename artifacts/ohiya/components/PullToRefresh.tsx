@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { RefreshControl } from 'react-native';
+import { RefreshControl, type RefreshControlProps } from 'react-native';
 import { palette } from '@/constants/colors';
 
 type RefreshAction = () => void | Promise<unknown>;
@@ -31,13 +31,15 @@ export function PullToRefreshControl({
   refreshing,
   onRefresh,
   testID,
-}: {
+  ...scrollViewProps
+}: Omit<RefreshControlProps, 'onRefresh'> & {
   refreshing: boolean;
   onRefresh: () => void | Promise<unknown>;
   testID: string;
 }) {
   return (
     <RefreshControl
+      {...scrollViewProps}
       testID={testID}
       refreshing={refreshing}
       onRefresh={() => { void onRefresh(); }}
