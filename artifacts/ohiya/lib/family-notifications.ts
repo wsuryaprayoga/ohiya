@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-Notifications.setNotificationHandler({
+if (Platform.OS !== 'web') Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
     shouldShowList: true,
@@ -16,7 +16,7 @@ export async function familyNotificationPermissionGranted(): Promise<boolean> {
   return Platform.OS !== 'web' && (await Notifications.getPermissionsAsync()).granted;
 }
 
-export async function requestFamilyPushToken(): Promise<string> {
+export async function requestFamilyPushToken(askPermission = true): Promise<string> {
   if (Platform.OS === 'web') {
     throw new Error('Notifikasi push keluarga hanya tersedia di aplikasi Android/iOS.');
   }
@@ -36,7 +36,7 @@ export async function requestFamilyPushToken(): Promise<string> {
   }
 
   let permission = await Notifications.getPermissionsAsync();
-  if (!permission.granted) permission = await Notifications.requestPermissionsAsync();
+  if (!permission.granted && askPermission) permission = await Notifications.requestPermissionsAsync();
   if (!permission.granted) {
     throw new Error(permission.canAskAgain
       ? 'Izin notifikasi belum diberikan. Nudge tidak akan berbunyi.'

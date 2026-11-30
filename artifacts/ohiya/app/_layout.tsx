@@ -13,7 +13,7 @@ import {
   Fredoka_600SemiBold,
   useFonts,
 } from '@expo-google-fonts/fredoka';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRootNavigationState, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -37,20 +37,24 @@ const queryClient = new QueryClient();
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '';
 const proxyUrl = process.env.EXPO_PUBLIC_CLERK_PROXY_URL || undefined;
 
-function RootLayoutNav() {
+function NativeFamilyNotificationRouting() {
   const router = useRouter();
+  const navigation = useRootNavigationState();
   const lastResponse = Notifications.useLastNotificationResponse();
   const handledResponse = useRef<string | null>(null);
   useEffect(() => {
     const response = lastResponse;
-    if (!response || response.notification.request.content.data?.type !== 'family-nudge') return;
+    if (!navigation?.key || !response || response.notification.request.content.data?.type !== 'family-nudge') return;
     const id = response.notification.request.identifier;
     if (handledResponse.current === id) return;
     handledResponse.current = id;
     router.navigate('/(tabs)/keluarga');
-    void Notifications.clearLastNotificationResponseAsync();
-  }, [lastResponse, router]);
+    void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+  }, [lastResponse, router, navigation?.key]);
+  return null;
+}
 
+function RootLayoutNav() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.white } }}>
       {/* These screens animate their own content. A second native-stack fade
@@ -74,6 +78,7 @@ function AppProviders() {
                 <KeyboardProvider>
                   <StatusBar style="dark" />
                   <RootLayoutNav />
+                  {Platform.OS !== 'web' && !IS_DEMO_BUILD ? <NativeFamilyNotificationRouting /> : null}
                 </KeyboardProvider>
               </GestureHandlerRootView>
             </FamilyProvider>

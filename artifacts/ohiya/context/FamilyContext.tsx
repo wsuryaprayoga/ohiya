@@ -261,14 +261,15 @@ export function FamilyProvider({ children }: { children: React.ReactNode }) {
     const owner = userId;
     let cancelled = false;
     const reconcile = async (refresh: boolean) => {
-      if (await AsyncStorage.getItem(pushOptInKey(owner)) !== 'true' || cancelled || ownerRef.current !== owner) return;
       try {
+        if (await AsyncStorage.getItem(pushOptInKey(owner)) !== 'true' || cancelled || ownerRef.current !== owner) return;
         if (!await familyNotificationPermissionGranted()) {
+          if (cancelled || ownerRef.current !== owner) return;
           await removePushMutation.mutateAsync();
           await AsyncStorage.removeItem(pushOptInKey(owner));
         } else if (refresh) {
           // Refresh an existing opt-in only. Never prompt automatically.
-          const token = await requestFamilyPushToken();
+          const token = await requestFamilyPushToken(false);
           if (cancelled || ownerRef.current !== owner) return;
           await setPushMutation.mutateAsync({ data: { enabled: true, expoPushToken: token } });
         }

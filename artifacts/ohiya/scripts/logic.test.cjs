@@ -227,6 +227,7 @@ test('demo family reducer: self, duplicate, cross request, reminder throttle', (
   const off = family.demoFamilyReduce(st, { action: 'set_sharing', enabled: false }).state.dashboard;
   assert.equal(off.consentToken, null);
   assert.equal(family.canSeeProgress(off, off.connections[0]), false);
+  assert.ok(family.demoFamilyReduce({ ...st, dashboard: off }, { action: 'remind', connectionId: 'demo-c1' }, 1000).error);
 });
 
 test('demo finance reconciles to Rp22.000 and simulates withdrawals idempotently', () => {

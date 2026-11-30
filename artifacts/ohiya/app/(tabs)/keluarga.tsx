@@ -241,9 +241,9 @@ export default function Keluarga() {
                   <Press
                     testID={`family-remind-${c.username}`}
                     accessibilityLabel={`Nudge ${c.username}`}
-                    disabled={!fam.isDemo && (!d.sharingEnabled || !c.sharingEnabled || !c.pushEnabled)}
+                    disabled={fam.busy || !d.sharingEnabled || !c.sharingEnabled || (!fam.isDemo && !c.pushEnabled)}
                     onPress={() => setConfirm({ kind: 'remind', c })}
-                    style={[styles.pill, (!fam.isDemo && (!d.sharingEnabled || !c.sharingEnabled || !c.pushEnabled)) && { opacity: 0.45 }]}
+                    style={[styles.pill, (fam.busy || !d.sharingEnabled || !c.sharingEnabled || (!fam.isDemo && !c.pushEnabled)) && { opacity: 0.45 }]}
                   >
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Feather name="bell" size={13} color={palette.white} /><T w="medium" style={styles.pillText}>Nudge</T></View>
                   </Press>

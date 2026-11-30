@@ -140,6 +140,7 @@ export function demoFamilyReduce(state: DemoFamilyState, input: FInput, now = Da
     case 'remind': {
       const c = conn(input.connectionId);
       if (!c || c.status !== 'accepted') return { state, error: 'Hanya untuk koneksi yang disetujui.' };
+      if (!d.sharingEnabled || !c.sharingEnabled) return { state, error: 'Kedua pihak perlu mengaktifkan berbagi progres.' };
       const hour = now - 3600000;
       const mine = (state.sentReminders[c.username] ?? []).filter((t) => t > hour);
       if (mine.length >= 1) return { state, error: 'Pengingat ke orang ini sudah dikirim dalam 1 jam terakhir.' };
