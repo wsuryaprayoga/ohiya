@@ -155,12 +155,12 @@ export default function Keluarga() {
                   </View>
                   <Press
                     testID={`family-remind-${c.username}`}
-                    accessibilityLabel={`Nudge ${c.username}`}
+                    accessibilityLabel={`Kirim nudge ke ${c.username}`}
                     disabled={fam.busy || (!fam.isDemo && !c.pushEnabled)}
                     onPress={() => setConfirm({ kind: 'remind', c })}
-                    style={[styles.pill, (fam.busy || (!fam.isDemo && !c.pushEnabled)) && { opacity: 0.45 }]}
+                    style={[styles.nudgeButton, (fam.busy || (!fam.isDemo && !c.pushEnabled)) && { opacity: 0.45 }]}
                   >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Feather name="bell" size={13} color={palette.white} /><T w="medium" style={styles.pillText}>Nudge</T></View>
+                    <Feather name="zap" size={20} color={palette.white} />
                   </Press>
                   <Press testID={`family-disconnect-${c.username}`} accessibilityLabel={`Putuskan ${c.username}`} onPress={() => setConfirm({ kind: 'disconnect', c })} style={[styles.iconBtn, { backgroundColor: palette.dangerSoft }]}><Feather name="user-x" size={16} color={palette.danger} /></Press>
                 </View>
@@ -280,11 +280,11 @@ export default function Keluarga() {
       />
       <Dialog
         visible={!!confirm}
-        title={confirm?.kind === 'remind' ? 'Kirim pengingat?' : confirm?.kind === 'disconnect' ? 'Putuskan koneksi?' : confirm?.kind === 'reject' ? 'Tolak permintaan?' : 'Batalkan permintaan?'}
+        title={confirm?.kind === 'remind' ? 'Yakin mengirim nudge?' : confirm?.kind === 'disconnect' ? 'Putuskan koneksi?' : confirm?.kind === 'reject' ? 'Tolak permintaan?' : 'Batalkan permintaan?'}
         message={
           !confirm ? '' : confirm.kind === 'remind' ? fam.isDemo
-            ? `Simulasi lokal untuk @${confirm.c.username}; tidak mengirim push atau memberi tahu perangkat lain. Maksimal 1 kali per jam.`
-            : `@${confirm.c.username} akan menerima push dengan bunyi default jika izin dan kredensial perangkat aktif. Sistem operasi dapat membisukan bunyi. Maksimal 1 kali per jam.`
+            ? `Kirim pengingat minum ke @${confirm.c.username}? Pada mode demo, ini hanya simulasi lokal dan tidak mengirim notifikasi ke perangkat lain. Maksimal 1 kali per jam.`
+            : `Kirim pengingat minum ke @${confirm.c.username}? Notifikasi berbunyi jika izin dan perangkat mendukung; mode senyap dapat membisukannya. Maksimal 1 kali per jam.`
           : confirm.kind === 'disconnect' ? `Kalian tidak akan bisa saling melihat progres lagi. Berbagi untuk pasangan ini dihentikan. Ringkasan yang sudah dibagikan dihapus jika tidak ada koneksi lain.`
           : confirm.kind === 'reject' ? `Permintaan dari @${confirm.c.username} akan dihapus.`
           : `Permintaan ke @${confirm.c.username} dibatalkan.`
@@ -378,6 +378,7 @@ const styles = StyleSheet.create({
   pillText: { fontSize: 13, color: palette.white },
   reqRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   iconBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: palette.mist, alignItems: 'center', justifyContent: 'center' },
+  nudgeButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
   empty: { alignItems: 'center', gap: 6, padding: 20, borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.mistBorder, marginTop: 10 },
   bars: { flexDirection: 'row', gap: 6, height: 70, marginTop: 10, marginBottom: 4 },
   barTrack: { flex: 1, width: 14, borderRadius: 7, backgroundColor: palette.track, justifyContent: 'flex-end', overflow: 'hidden' },
