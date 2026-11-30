@@ -109,12 +109,6 @@ export default function Keluarga() {
           </View>
         ) : (
           <>
-            <View style={styles.notice}>
-              <Feather name="lock" size={15} color={palette.blueDeep} />
-              <T style={styles.noticeText}>
-                Ringkasan minum 14 hari dan jam terakhir hanya dibagikan dengan pasangan yang menerima koneksi. Jenis minuman, gula, langkah, lokasi, dan catatan rinci tetap di perangkat. Putuskan koneksi untuk menghentikan berbagi.
-              </T>
-            </View>
             <SyncLine />
 
             {incoming.length ? (
@@ -141,7 +135,10 @@ export default function Keluarga() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={[styles.avatar, { backgroundColor: palette.blueBright }]}><T w="medium" style={{ color: palette.white }}>{c.username.slice(0, 2).toUpperCase()}</T></View>
                   <View style={{ flex: 1 }}>
-                    <T w="medium" style={{ fontSize: 16, color: palette.navy }}>@{c.username}</T>
+                    <View style={styles.nameRow}>
+                      <T w="medium" style={{ fontSize: 16, color: palette.navy }}>@{c.username}</T>
+                      {fam.isDemo ? <View style={styles.mockTag}><T w="medium" style={styles.mockTagText}>Mockup</T></View> : null}
+                    </View>
                     <T style={styles.small}>Sinkron {ago(c.syncedAt)}</T>
                   </View>
                   <Press
@@ -352,6 +349,9 @@ const styles = StyleSheet.create({
   small: { fontSize: 11.5, color: palette.slate, marginTop: 4 },
   notice: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: palette.mist, borderWidth: 1, borderColor: palette.mistBorder, borderRadius: 16, padding: 12, marginBottom: 12 },
   noticeText: { flex: 1, fontSize: 12, color: palette.blueDeep, lineHeight: 17 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  mockTag: { borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: palette.mist },
+  mockTagText: { color: palette.blueDeep, fontSize: 9 },
   errorCard: { backgroundColor: palette.dangerSoft, borderRadius: 18, padding: 18, alignItems: 'flex-start' },
   card: { marginTop: 12, borderWidth: 1, borderColor: palette.line, borderRadius: 18, padding: 16, backgroundColor: palette.white },
   todaySummary: { flexDirection: 'row', gap: 12, marginTop: 14, padding: 12, borderRadius: 14, backgroundColor: palette.mist },

@@ -81,19 +81,26 @@ function migrateDemoFamily(raw: string | null, now: number): DemoFamilyState {
       .filter((r) => !removedPresets.has(r.username))
       .map((r) => ({ ...r, pushStatus: r.pushStatus ?? 'queued' as const }));
     const latest = fresh.dashboard.connections[0];
+    const migratedConnections = connections.map((c) => ({
+      ...latest,
+      ...c,
+      sharingLastDrinkTime: c.username === 'rina_ibu' && c.sharingEnabled ? true : c.sharingLastDrinkTime,
+      pushEnabled: c.username === 'rina_ibu' && c.status === 'accepted' ? true : c.pushEnabled,
+    }));
+    const hasVisibleConnection = migratedConnections.some((c) =>
+      c.status === 'accepted' && c.sharingEnabled && c.days.length > 0);
+    const demoConnections = hasVisibleConnection
+      ? migratedConnections
+      : [latest, ...migratedConnections.filter((c) => c.username !== latest.username)];
     return {
       sentReminders: Object.fromEntries(Object.entries(old.sentReminders ?? {}).filter(([u]) => !removedPresets.has(u))),
       dashboard: {
         ...fresh.dashboard,
         ...old.dashboard,
-        sharingLastDrinkTime: old.dashboard.sharingEnabled && (old.dashboard.sharingLastDrinkTime ?? true),
+        sharingEnabled: true,
+        sharingLastDrinkTime: true,
         pushEnabled: false,
-        connections: connections.map((c) => ({
-          ...latest,
-          ...c,
-          sharingLastDrinkTime: c.username === 'rina_ibu' && c.sharingEnabled ? true : c.sharingLastDrinkTime,
-          pushEnabled: c.username === 'rina_ibu' && c.status === 'accepted' ? true : c.pushEnabled,
-        })),
+        connections: demoConnections,
         reminders,
       },
     };

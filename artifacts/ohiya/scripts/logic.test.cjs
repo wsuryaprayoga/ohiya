@@ -214,6 +214,9 @@ test('demo family reducer: self, duplicate, cross request, reminder throttle', (
   let st = family.createDemoFamily(date(2026, 3, 20));
   assert.equal(st.dashboard.connections.length, 1);
   assert.equal(st.dashboard.connections[0].username, 'rina_ibu');
+  assert.equal(st.dashboard.connections[0].status, 'accepted');
+  assert.equal(st.dashboard.connections[0].sharingEnabled, true);
+  assert.equal(st.dashboard.sharingEnabled, true);
   assert.ok(st.dashboard.connections[0].days.at(-1).lastDrinkAt);
   assert.equal(st.dashboard.pushEnabled, false);
   assert.ok(family.demoFamilyReduce(st, { action: 'request', username: 'satria_demo' }).error);
