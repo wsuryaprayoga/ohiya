@@ -9,6 +9,224 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Private connections, consent and mutually shared daily aggregates
+ */
+export const getFamilyDashboardResponseConnectionsItemDaysItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getFamilyDashboardResponseConnectionsItemDaysItemTotalMlMin = 0;
+export const getFamilyDashboardResponseConnectionsItemDaysItemTotalMlMax = 100000;
+
+export const getFamilyDashboardResponseConnectionsItemDaysItemTargetMlMin = 1000;
+export const getFamilyDashboardResponseConnectionsItemDaysItemTargetMlMax = 5000;
+
+
+
+export const GetFamilyDashboardResponse = zod.object({
+  "username": zod.string().nullable(),
+  "sharingEnabled": zod.boolean(),
+  "consentToken": zod.string().nullable(),
+  "revision": zod.int(),
+  "connections": zod.array(zod.object({
+  "id": zod.string(),
+  "username": zod.string(),
+  "direction": zod.enum(['incoming', 'outgoing']),
+  "status": zod.enum(['pending', 'accepted']),
+  "sharingEnabled": zod.boolean(),
+  "days": zod.array(zod.object({
+  "date": zod.string().regex(getFamilyDashboardResponseConnectionsItemDaysItemDateRegExp),
+  "totalMl": zod.int().min(getFamilyDashboardResponseConnectionsItemDaysItemTotalMlMin).max(getFamilyDashboardResponseConnectionsItemDaysItemTotalMlMax),
+  "targetMl": zod.int().min(getFamilyDashboardResponseConnectionsItemDaysItemTargetMlMin).max(getFamilyDashboardResponseConnectionsItemDaysItemTargetMlMax)
+})),
+  "syncedAt": zod.string().nullable()
+})),
+  "reminders": zod.array(zod.object({
+  "id": zod.string(),
+  "username": zod.string(),
+  "createdAt": zod.string(),
+  "read": zod.boolean()
+})),
+  "serverTime": zod.string(),
+  "retentionDays": zod.int()
+})
+
+
+/**
+ * @summary Exact username lookup only, rate limited
+ */
+export const searchFamilyUserQueryUsernameMin = 3;
+export const searchFamilyUserQueryUsernameMax = 24;
+
+
+
+export const SearchFamilyUserQueryParams = zod.object({
+  "username": zod.coerce.string().min(searchFamilyUserQueryUsernameMin).max(searchFamilyUserQueryUsernameMax)
+})
+
+export const SearchFamilyUserResponse = zod.object({
+  "username": zod.string().nullable()
+})
+
+
+/**
+ * @summary Manage own username, consent, requests, connections and in-app reminders
+ */
+export const familyActionBodyUsernameMin = 3;
+export const familyActionBodyUsernameMax = 24;
+
+
+
+export const FamilyActionBody = zod.object({
+  "action": zod.enum(['set_profile', 'set_sharing', 'request', 'accept', 'reject', 'cancel', 'disconnect', 'remind', 'read_reminders']),
+  "username": zod.string().min(familyActionBodyUsernameMin).max(familyActionBodyUsernameMax).optional(),
+  "connectionId": zod.uuid().optional(),
+  "enabled": zod.boolean().optional(),
+  "consentAcknowledged": zod.boolean().optional()
+})
+
+export const familyActionResponseConnectionsItemDaysItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const familyActionResponseConnectionsItemDaysItemTotalMlMin = 0;
+export const familyActionResponseConnectionsItemDaysItemTotalMlMax = 100000;
+
+export const familyActionResponseConnectionsItemDaysItemTargetMlMin = 1000;
+export const familyActionResponseConnectionsItemDaysItemTargetMlMax = 5000;
+
+
+
+export const FamilyActionResponse = zod.object({
+  "username": zod.string().nullable(),
+  "sharingEnabled": zod.boolean(),
+  "consentToken": zod.string().nullable(),
+  "revision": zod.int(),
+  "connections": zod.array(zod.object({
+  "id": zod.string(),
+  "username": zod.string(),
+  "direction": zod.enum(['incoming', 'outgoing']),
+  "status": zod.enum(['pending', 'accepted']),
+  "sharingEnabled": zod.boolean(),
+  "days": zod.array(zod.object({
+  "date": zod.string().regex(familyActionResponseConnectionsItemDaysItemDateRegExp),
+  "totalMl": zod.int().min(familyActionResponseConnectionsItemDaysItemTotalMlMin).max(familyActionResponseConnectionsItemDaysItemTotalMlMax),
+  "targetMl": zod.int().min(familyActionResponseConnectionsItemDaysItemTargetMlMin).max(familyActionResponseConnectionsItemDaysItemTargetMlMax)
+})),
+  "syncedAt": zod.string().nullable()
+})),
+  "reminders": zod.array(zod.object({
+  "id": zod.string(),
+  "username": zod.string(),
+  "createdAt": zod.string(),
+  "read": zod.boolean()
+})),
+  "serverTime": zod.string(),
+  "retentionDays": zod.int()
+})
+
+
+/**
+ * @summary Replace own last fourteen daily aggregates after consent; never detailed drink entries
+ */
+export const syncFamilyProgressBodyRevisionMin = 0;
+
+export const syncFamilyProgressBodyDaysItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const syncFamilyProgressBodyDaysItemTotalMlMin = 0;
+export const syncFamilyProgressBodyDaysItemTotalMlMax = 100000;
+
+export const syncFamilyProgressBodyDaysItemTargetMlMin = 1000;
+export const syncFamilyProgressBodyDaysItemTargetMlMax = 5000;
+
+export const syncFamilyProgressBodyDaysMax = 14;
+
+
+
+export const SyncFamilyProgressBody = zod.object({
+  "consentToken": zod.uuid(),
+  "revision": zod.int().min(syncFamilyProgressBodyRevisionMin),
+  "days": zod.array(zod.object({
+  "date": zod.string().regex(syncFamilyProgressBodyDaysItemDateRegExp),
+  "totalMl": zod.int().min(syncFamilyProgressBodyDaysItemTotalMlMin).max(syncFamilyProgressBodyDaysItemTotalMlMax),
+  "targetMl": zod.int().min(syncFamilyProgressBodyDaysItemTargetMlMin).max(syncFamilyProgressBodyDaysItemTargetMlMax)
+})).max(syncFamilyProgressBodyDaysMax)
+})
+
+export const SyncFamilyProgressResponse = zod.void()
+
+
+/**
+ * @summary Own dated commissions and simulation-only withdrawal history
+ */
+export const GetDutaFinanceResponse = zod.object({
+  "simulation": zod.literal(true),
+  "totalIdr": zod.int(),
+  "availableIdr": zod.int(),
+  "reservedIdr": zod.int(),
+  "withdrawnIdr": zod.int(),
+  "commissions": zod.array(zod.object({
+  "id": zod.string(),
+  "amountIdr": zod.int(),
+  "earnedAt": zod.string(),
+  "level": zod.union([zod.literal(1),zod.literal(2)]),
+  "source": zod.string(),
+  "period": zod.int()
+})),
+  "withdrawals": zod.array(zod.object({
+  "id": zod.string(),
+  "amountIdr": zod.int(),
+  "requestedAt": zod.string(),
+  "updatedAt": zod.string(),
+  "bank": zod.string(),
+  "accountLast4": zod.string(),
+  "status": zod.enum(['processing', 'succeeded', 'failed'])
+}))
+})
+
+
+/**
+ * @summary Request or complete/fail a simulation withdrawal; never moves money
+ */
+export const dutaFinanceActionBodyAmountIdrMin = 1000;
+export const dutaFinanceActionBodyAmountIdrMax = 100000000;
+
+export const dutaFinanceActionBodyBankMin = 2;
+export const dutaFinanceActionBodyBankMax = 40;
+
+export const dutaFinanceActionBodyAccountLast4RegExp = new RegExp('^\\d{4}$');
+
+
+export const DutaFinanceActionBody = zod.object({
+  "action": zod.enum(['request', 'succeed', 'fail']),
+  "simulationAcknowledged": zod.literal(true),
+  "requestId": zod.uuid().optional(),
+  "withdrawalId": zod.uuid().optional(),
+  "amountIdr": zod.int().min(dutaFinanceActionBodyAmountIdrMin).max(dutaFinanceActionBodyAmountIdrMax).optional(),
+  "bank": zod.string().min(dutaFinanceActionBodyBankMin).max(dutaFinanceActionBodyBankMax).optional(),
+  "accountLast4": zod.string().regex(dutaFinanceActionBodyAccountLast4RegExp).optional()
+})
+
+export const DutaFinanceActionResponse = zod.object({
+  "simulation": zod.literal(true),
+  "totalIdr": zod.int(),
+  "availableIdr": zod.int(),
+  "reservedIdr": zod.int(),
+  "withdrawnIdr": zod.int(),
+  "commissions": zod.array(zod.object({
+  "id": zod.string(),
+  "amountIdr": zod.int(),
+  "earnedAt": zod.string(),
+  "level": zod.union([zod.literal(1),zod.literal(2)]),
+  "source": zod.string(),
+  "period": zod.int()
+})),
+  "withdrawals": zod.array(zod.object({
+  "id": zod.string(),
+  "amountIdr": zod.int(),
+  "requestedAt": zod.string(),
+  "updatedAt": zod.string(),
+  "bank": zod.string(),
+  "accountLast4": zod.string(),
+  "status": zod.enum(['processing', 'succeeded', 'failed'])
+}))
+})
+
+
+/**
  * @summary Get the signed-in user's analytics consent status
  */
 export const GetAnalyticsConsentResponse = zod.object({

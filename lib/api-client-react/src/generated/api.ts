@@ -40,7 +40,13 @@ import type {
   DutaActivity,
   DutaDashboard,
   DutaEnrollment,
+  DutaFinance,
+  DutaFinanceInput,
   DutaMembership,
+  FamilyActionInput,
+  FamilyDashboard,
+  FamilyProgressInput,
+  FamilySearchResult,
   GetAdminAnalyticsActivityParams,
   GetAdminAnalyticsCohortsParams,
   GetAdminAnalyticsOverviewParams,
@@ -49,6 +55,7 @@ import type {
   GetDutaDashboardParams,
   HealthStatus,
   LocalWeather,
+  SearchFamilyUserParams,
   WeatherLocation
 } from './api.schemas';
 
@@ -78,6 +85,580 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetFamilyDashboardUrl = () => {
+
+
+
+
+  return `/api/family/dashboard`
+}
+
+/**
+ * @summary Private connections, consent and mutually shared daily aggregates
+ */
+export const getFamilyDashboard = async ( options?: Parameters<typeof customFetch>[1]): Promise<FamilyDashboard> => {
+
+  return customFetch<FamilyDashboard>(getGetFamilyDashboardUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFamilyDashboardQueryKey = () => {
+    return [
+    `/api/family/dashboard`
+    ] as const;
+    }
+
+
+export const getGetFamilyDashboardQueryOptions = <TData = Awaited<ReturnType<typeof getFamilyDashboard>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFamilyDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFamilyDashboardQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFamilyDashboard>>> = ({ signal }) => getFamilyDashboard({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFamilyDashboard>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFamilyDashboardQueryResult = NonNullable<Awaited<ReturnType<typeof getFamilyDashboard>>>
+export type GetFamilyDashboardQueryError = ErrorType<void>
+
+
+export function useGetFamilyDashboard<TData = Awaited<ReturnType<typeof getFamilyDashboard>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFamilyDashboard>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFamilyDashboard>>,
+          TError,
+          Awaited<ReturnType<typeof getFamilyDashboard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFamilyDashboard<TData = Awaited<ReturnType<typeof getFamilyDashboard>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFamilyDashboard>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFamilyDashboard>>,
+          TError,
+          Awaited<ReturnType<typeof getFamilyDashboard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFamilyDashboard<TData = Awaited<ReturnType<typeof getFamilyDashboard>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFamilyDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Private connections, consent and mutually shared daily aggregates
+ */
+
+export function useGetFamilyDashboard<TData = Awaited<ReturnType<typeof getFamilyDashboard>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFamilyDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFamilyDashboardQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSearchFamilyUserUrl = (params: SearchFamilyUserParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/family/search?${stringifiedParams}` : `/api/family/search`
+}
+
+/**
+ * @summary Exact username lookup only, rate limited
+ */
+export const searchFamilyUser = async (params: SearchFamilyUserParams, options?: Parameters<typeof customFetch>[1]): Promise<FamilySearchResult> => {
+
+  return customFetch<FamilySearchResult>(getSearchFamilyUserUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchFamilyUserQueryKey = (params?: SearchFamilyUserParams,) => {
+    return [
+    `/api/family/search`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSearchFamilyUserQueryOptions = <TData = Awaited<ReturnType<typeof searchFamilyUser>>, TError = ErrorType<void>>(params: SearchFamilyUserParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchFamilyUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchFamilyUserQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchFamilyUser>>> = ({ signal }) => searchFamilyUser(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchFamilyUser>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SearchFamilyUserQueryResult = NonNullable<Awaited<ReturnType<typeof searchFamilyUser>>>
+export type SearchFamilyUserQueryError = ErrorType<void>
+
+
+export function useSearchFamilyUser<TData = Awaited<ReturnType<typeof searchFamilyUser>>, TError = ErrorType<void>>(
+ params: SearchFamilyUserParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchFamilyUser>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchFamilyUser>>,
+          TError,
+          Awaited<ReturnType<typeof searchFamilyUser>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSearchFamilyUser<TData = Awaited<ReturnType<typeof searchFamilyUser>>, TError = ErrorType<void>>(
+ params: SearchFamilyUserParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchFamilyUser>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchFamilyUser>>,
+          TError,
+          Awaited<ReturnType<typeof searchFamilyUser>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSearchFamilyUser<TData = Awaited<ReturnType<typeof searchFamilyUser>>, TError = ErrorType<void>>(
+ params: SearchFamilyUserParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchFamilyUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Exact username lookup only, rate limited
+ */
+
+export function useSearchFamilyUser<TData = Awaited<ReturnType<typeof searchFamilyUser>>, TError = ErrorType<void>>(
+ params: SearchFamilyUserParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchFamilyUser>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSearchFamilyUserQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getFamilyActionUrl = () => {
+
+
+
+
+  return `/api/family/actions`
+}
+
+/**
+ * @summary Manage own username, consent, requests, connections and in-app reminders
+ */
+export const familyAction = async (familyActionInput: FamilyActionInput, options?: Parameters<typeof customFetch>[1]): Promise<FamilyDashboard> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<FamilyDashboard>(getFamilyActionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(familyActionInput)
+  }
+);}
+
+
+
+
+
+export const getFamilyActionMutationKey = () => ['familyAction'] as const;
+
+export const getFamilyActionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof familyAction>>, TError,FamilyActionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof familyAction>>, TError,FamilyActionMutationVariables, TContext> => {
+
+const mutationKey = getFamilyActionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof familyAction>>, FamilyActionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  familyAction(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FamilyActionMutationResult = NonNullable<Awaited<ReturnType<typeof familyAction>>>
+    export type FamilyActionMutationBody = BodyType<FamilyActionInput>
+    export type FamilyActionMutationError = ErrorType<void>
+    export type FamilyActionMutationVariables = {data: BodyType<FamilyActionInput>}
+
+    /**
+ * @summary Manage own username, consent, requests, connections and in-app reminders
+ */
+export const useFamilyAction = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof familyAction>>, TError,FamilyActionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof familyAction>>,
+        TError,
+        FamilyActionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFamilyActionMutationOptions(options), queryClient);
+    }
+
+export const getSyncFamilyProgressUrl = () => {
+
+
+
+
+  return `/api/family/progress`
+}
+
+/**
+ * @summary Replace own last fourteen daily aggregates after consent; never detailed drink entries
+ */
+export const syncFamilyProgress = async (familyProgressInput: FamilyProgressInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getSyncFamilyProgressUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(familyProgressInput)
+  }
+);}
+
+
+
+
+
+export const getSyncFamilyProgressMutationKey = () => ['syncFamilyProgress'] as const;
+
+export const getSyncFamilyProgressMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncFamilyProgress>>, TError,SyncFamilyProgressMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof syncFamilyProgress>>, TError,SyncFamilyProgressMutationVariables, TContext> => {
+
+const mutationKey = getSyncFamilyProgressMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof syncFamilyProgress>>, SyncFamilyProgressMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  syncFamilyProgress(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SyncFamilyProgressMutationResult = NonNullable<Awaited<ReturnType<typeof syncFamilyProgress>>>
+    export type SyncFamilyProgressMutationBody = BodyType<FamilyProgressInput>
+    export type SyncFamilyProgressMutationError = ErrorType<void>
+    export type SyncFamilyProgressMutationVariables = {data: BodyType<FamilyProgressInput>}
+
+    /**
+ * @summary Replace own last fourteen daily aggregates after consent; never detailed drink entries
+ */
+export const useSyncFamilyProgress = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncFamilyProgress>>, TError,SyncFamilyProgressMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof syncFamilyProgress>>,
+        TError,
+        SyncFamilyProgressMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSyncFamilyProgressMutationOptions(options), queryClient);
+    }
+
+export const getGetDutaFinanceUrl = () => {
+
+
+
+
+  return `/api/duta/finance`
+}
+
+/**
+ * @summary Own dated commissions and simulation-only withdrawal history
+ */
+export const getDutaFinance = async ( options?: Parameters<typeof customFetch>[1]): Promise<DutaFinance> => {
+
+  return customFetch<DutaFinance>(getGetDutaFinanceUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDutaFinanceQueryKey = () => {
+    return [
+    `/api/duta/finance`
+    ] as const;
+    }
+
+
+export const getGetDutaFinanceQueryOptions = <TData = Awaited<ReturnType<typeof getDutaFinance>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDutaFinance>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDutaFinanceQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDutaFinance>>> = ({ signal }) => getDutaFinance({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDutaFinance>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDutaFinanceQueryResult = NonNullable<Awaited<ReturnType<typeof getDutaFinance>>>
+export type GetDutaFinanceQueryError = ErrorType<void>
+
+
+export function useGetDutaFinance<TData = Awaited<ReturnType<typeof getDutaFinance>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDutaFinance>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDutaFinance>>,
+          TError,
+          Awaited<ReturnType<typeof getDutaFinance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDutaFinance<TData = Awaited<ReturnType<typeof getDutaFinance>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDutaFinance>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDutaFinance>>,
+          TError,
+          Awaited<ReturnType<typeof getDutaFinance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDutaFinance<TData = Awaited<ReturnType<typeof getDutaFinance>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDutaFinance>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Own dated commissions and simulation-only withdrawal history
+ */
+
+export function useGetDutaFinance<TData = Awaited<ReturnType<typeof getDutaFinance>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDutaFinance>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDutaFinanceQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDutaFinanceActionUrl = () => {
+
+
+
+
+  return `/api/duta/finance/actions`
+}
+
+/**
+ * @summary Request or complete/fail a simulation withdrawal; never moves money
+ */
+export const dutaFinanceAction = async (dutaFinanceInput: DutaFinanceInput, options?: Parameters<typeof customFetch>[1]): Promise<DutaFinance> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<DutaFinance>(getDutaFinanceActionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(dutaFinanceInput)
+  }
+);}
+
+
+
+
+
+export const getDutaFinanceActionMutationKey = () => ['dutaFinanceAction'] as const;
+
+export const getDutaFinanceActionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dutaFinanceAction>>, TError,DutaFinanceActionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof dutaFinanceAction>>, TError,DutaFinanceActionMutationVariables, TContext> => {
+
+const mutationKey = getDutaFinanceActionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dutaFinanceAction>>, DutaFinanceActionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  dutaFinanceAction(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DutaFinanceActionMutationResult = NonNullable<Awaited<ReturnType<typeof dutaFinanceAction>>>
+    export type DutaFinanceActionMutationBody = BodyType<DutaFinanceInput>
+    export type DutaFinanceActionMutationError = ErrorType<void>
+    export type DutaFinanceActionMutationVariables = {data: BodyType<DutaFinanceInput>}
+
+    /**
+ * @summary Request or complete/fail a simulation withdrawal; never moves money
+ */
+export const useDutaFinanceAction = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dutaFinanceAction>>, TError,DutaFinanceActionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof dutaFinanceAction>>,
+        TError,
+        DutaFinanceActionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDutaFinanceActionMutationOptions(options), queryClient);
+    }
 
 export const getGetAnalyticsConsentUrl = () => {
 

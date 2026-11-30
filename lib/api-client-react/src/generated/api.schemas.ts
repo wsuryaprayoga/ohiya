@@ -5,6 +5,182 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface FamilyDay {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  date: string;
+  /**
+     * @minimum 0
+     * @maximum 100000
+     */
+  totalMl: number;
+  /**
+     * @minimum 1000
+     * @maximum 5000
+     */
+  targetMl: number;
+}
+
+export type FamilyConnectionDirection = typeof FamilyConnectionDirection[keyof typeof FamilyConnectionDirection];
+
+
+export const FamilyConnectionDirection = {
+  incoming: 'incoming',
+  outgoing: 'outgoing',
+} as const;
+
+export type FamilyConnectionStatus = typeof FamilyConnectionStatus[keyof typeof FamilyConnectionStatus];
+
+
+export const FamilyConnectionStatus = {
+  pending: 'pending',
+  accepted: 'accepted',
+} as const;
+
+export interface FamilyConnection {
+  id: string;
+  username: string;
+  direction: FamilyConnectionDirection;
+  status: FamilyConnectionStatus;
+  sharingEnabled: boolean;
+  days: FamilyDay[];
+  /** @nullable */
+  syncedAt: string | null;
+}
+
+export interface FamilyReminder {
+  id: string;
+  username: string;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface FamilyDashboard {
+  /** @nullable */
+  username: string | null;
+  sharingEnabled: boolean;
+  /** @nullable */
+  consentToken: string | null;
+  revision: number;
+  connections: FamilyConnection[];
+  reminders: FamilyReminder[];
+  serverTime: string;
+  retentionDays: number;
+}
+
+export interface FamilySearchResult {
+  /** @nullable */
+  username: string | null;
+}
+
+export type FamilyActionInputAction = typeof FamilyActionInputAction[keyof typeof FamilyActionInputAction];
+
+
+export const FamilyActionInputAction = {
+  set_profile: 'set_profile',
+  set_sharing: 'set_sharing',
+  request: 'request',
+  accept: 'accept',
+  reject: 'reject',
+  cancel: 'cancel',
+  disconnect: 'disconnect',
+  remind: 'remind',
+  read_reminders: 'read_reminders',
+} as const;
+
+export interface FamilyActionInput {
+  action: FamilyActionInputAction;
+  /**
+     * @minLength 3
+     * @maxLength 24
+     */
+  username?: string;
+  connectionId?: string;
+  enabled?: boolean;
+  consentAcknowledged?: boolean;
+}
+
+export interface FamilyProgressInput {
+  consentToken: string;
+  /** @minimum 0 */
+  revision: number;
+  /** @maxItems 14 */
+  days: FamilyDay[];
+}
+
+export type DutaCommissionLevel = typeof DutaCommissionLevel[keyof typeof DutaCommissionLevel];
+
+
+export const DutaCommissionLevel = {
+  NUMBER_1: 1,
+  NUMBER_2: 2,
+} as const;
+
+export interface DutaCommission {
+  id: string;
+  amountIdr: number;
+  earnedAt: string;
+  level: DutaCommissionLevel;
+  source: string;
+  period: number;
+}
+
+export type DutaWithdrawalStatus = typeof DutaWithdrawalStatus[keyof typeof DutaWithdrawalStatus];
+
+
+export const DutaWithdrawalStatus = {
+  processing: 'processing',
+  succeeded: 'succeeded',
+  failed: 'failed',
+} as const;
+
+export interface DutaWithdrawal {
+  id: string;
+  amountIdr: number;
+  requestedAt: string;
+  updatedAt: string;
+  bank: string;
+  accountLast4: string;
+  status: DutaWithdrawalStatus;
+}
+
+export interface DutaFinance {
+  simulation: true;
+  totalIdr: number;
+  availableIdr: number;
+  reservedIdr: number;
+  withdrawnIdr: number;
+  commissions: DutaCommission[];
+  withdrawals: DutaWithdrawal[];
+}
+
+export type DutaFinanceInputAction = typeof DutaFinanceInputAction[keyof typeof DutaFinanceInputAction];
+
+
+export const DutaFinanceInputAction = {
+  request: 'request',
+  succeed: 'succeed',
+  fail: 'fail',
+} as const;
+
+export interface DutaFinanceInput {
+  action: DutaFinanceInputAction;
+  simulationAcknowledged: true;
+  requestId?: string;
+  withdrawalId?: string;
+  /**
+     * @minimum 1000
+     * @maximum 100000000
+     */
+  amountIdr?: number;
+  /**
+     * @minLength 2
+     * @maxLength 40
+     */
+  bank?: string;
+  /** @pattern ^\d{4}$ */
+  accountLast4?: string;
+}
+
 export type AnalyticsConsentRetentionDays = typeof AnalyticsConsentRetentionDays[keyof typeof AnalyticsConsentRetentionDays];
 
 
@@ -280,6 +456,14 @@ export interface LocalWeather {
 export interface HealthStatus {
   status: string;
 }
+
+export type SearchFamilyUserParams = {
+/**
+ * @minLength 3
+ * @maxLength 24
+ */
+username: string;
+};
 
 export type GetAdminAnalyticsOverviewParams = {
 /**
