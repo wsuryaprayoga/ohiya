@@ -25,7 +25,7 @@ interface FamilyCtx {
   /** Fetch failed but older data is shown: never present it as current. */
   isStale: boolean;
   updatedAt: number | null;
-  refetch: () => void;
+  refetch: () => Promise<void>;
   act: (input: FamilyActionInput) => Promise<string | null>;
   busy: boolean;
   myDays: FDay[];
@@ -346,7 +346,7 @@ export function FamilyProvider({ children }: { children: React.ReactNode }) {
     error: !isDemo && query.isError && !dash ? apiMessage(query.error, 'Belum bisa memuat Keluarga. Periksa koneksi.') : null,
     isStale: !isDemo && query.isError && Boolean(dash),
     updatedAt: isDemo ? Date.now() : query.dataUpdatedAt || null,
-    refetch: () => { if (!isDemo) void query.refetch(); },
+    refetch: async () => { if (!isDemo) await query.refetch(); },
     act,
     busy: action.isPending,
     myDays,

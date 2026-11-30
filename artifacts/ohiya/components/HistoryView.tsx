@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
@@ -11,6 +11,7 @@ import {
 } from '@/lib/hydration';
 import { dailyChartAxis, dailyHistoryTimeline } from '@/lib/history-chart';
 import { LogSheet } from '@/components/LogSheet';
+import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
 import { formatDateRange, periodStart, shiftPeriod } from '@/lib/periods';
 import { Dialog, DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, Sheet, StorageBanner, T, Toast, useToast } from '@/components/ui';
 
@@ -25,7 +26,7 @@ const PLOT_WIDTH = 300;
 
 export function HistoryView({ header }: { header?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
-  const { status, entries, settings, deleteEntry, targetFor } = useHydration();
+  const { status, entries, settings, deleteEntry, targetFor, refresh: refreshHydration } = useHydration();
   const [detailDay, setDetailDay] = useState<number | null>(null);
   const [mode, setMode] = useState<Mode>('week');
   const [anchor, setAnchor] = useState(() => Date.now());
@@ -33,6 +34,11 @@ export function HistoryView({ header }: { header?: React.ReactNode }) {
   const [editing, setEditing] = useState<HydrationEntry | null>(null);
   const [deleting, setDeleting] = useState<HydrationEntry | null>(null);
   const toast = useToast();
+  const refreshPage = useCallback(async () => {
+    await refreshHydration();
+    setNow(Date.now());
+  }, [refreshHydration]);
+  const { refreshing, onRefresh } = usePullToRefresh(refreshPage);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
@@ -124,7 +130,12 @@ export function HistoryView({ header }: { header?: React.ReactNode }) {
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: topPad }]} contentInsetAdjustmentBehavior="automatic" showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: topPad }]}
+        contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
+        refreshControl={<PullToRefreshControl testID="refresh-history" refreshing={refreshing} onRefresh={onRefresh} />}
+      >
         <StorageBanner />
         {header}
 

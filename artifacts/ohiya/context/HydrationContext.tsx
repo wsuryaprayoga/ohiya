@@ -28,6 +28,7 @@ interface Ctx {
   todayTarget: number;
   decideStepTarget: (day: string, decision: StepTargetDecision) => Promise<boolean>;
   retry: () => void;
+  refresh: () => Promise<void>;
   addEntry: (e: { drinkType: DrinkType; amountMl: number; timestamp?: number; sugar?: SugarLevel }) => Promise<boolean>;
   updateEntry: (id: string, patch: Partial<Omit<HydrationEntry, 'id'>>) => Promise<boolean>;
   deleteEntry: (id: string) => Promise<boolean>;
@@ -217,6 +218,25 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
     [userId, status],
   );
 
+  const refresh = useCallback(async () => {
+    const owner = userId;
+    if (!owner || ownerRef.current !== owner) return;
+    await queue.current.catch(() => undefined);
+    try {
+      const raw = await AsyncStorage.getItem(keyFor(owner));
+      if (ownerRef.current !== owner) return;
+      const next = sanitizeData(raw ? JSON.parse(raw) : null);
+      dataRef.current = next;
+      setData(next);
+      setLoadedFor(owner);
+      setStatus('ready');
+      setError(null);
+    } catch (e: unknown) {
+      if (ownerRef.current !== owner) return;
+      setError(e instanceof Error ? `Gagal membaca data lokal: ${e.message}` : 'Gagal membaca data lokal.');
+    }
+  }, [userId]);
+
   const value = useMemo<Ctx>(() => {
     const visible = loadedFor && loadedFor === userId ? data : EMPTY;
     return {
@@ -230,6 +250,7 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
       todayTarget: targetForDay(visible, Date.now()),
       decideStepTarget: (day, decision) => commit((d) => ({ ...d, stepTargets: { ...d.stepTargets, [day]: decision } })),
       retry: () => setNonce((n) => n + 1),
+      refresh,
       addEntry: ({ drinkType, amountMl, timestamp, sugar }) =>
         commit((d) => ({ ...d, entries: [...d.entries, normalizeEntry({ id: makeId(), drinkType, amountMl, timestamp: timestamp ?? Date.now(), sugar })] })),
       // Patch with `sugar: undefined` to clear; switching to water always clears.
@@ -239,7 +260,7 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
         commit((d) => ({ ...d, settings: { ...d.settings, ...patch, reminder: { ...d.settings.reminder, ...(patch.reminder ?? {}) } } })),
       clearEntries: () => commit((d) => ({ ...d, entries: [] })),
     };
-  }, [data, loadedFor, userId, status, error, commit]);
+  }, [data, loadedFor, userId, status, error, commit, refresh]);
 
   return <HydrationContext.Provider value={value}>{children}</HydrationContext.Provider>;
 }

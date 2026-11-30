@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -7,9 +7,11 @@ import { useSearchFamilyUser, type FamilyConnection } from '@workspace/api-clien
 import { fonts, palette } from '@/constants/colors';
 import { useAppIdentity } from '@/context/AppIdentityContext';
 import { apiMessage, useFamily } from '@/context/FamilyContext';
+import { useHydration } from '@/context/HydrationContext';
 import { dateKey, HARI_PENDEK } from '@/lib/hydration';
 import { canSeeProgress, DEMO_DIRECTORY, FDay, isValidUsername, normalizeUsername, weekSummary } from '@/lib/family';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
+import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
 import { Dialog, Press, PrimaryButton, Skeleton, T, Toast, useToast } from '@/components/ui';
 
 const ago = (iso: string | null) => {
@@ -31,6 +33,7 @@ export default function Keluarga() {
   const insets = useSafeAreaInsets();
   const { userId } = useAppIdentity();
   const fam = useFamily();
+  const { refresh: refreshHydration } = useHydration();
   const toast = useToast();
   const [usernameDraft, setUsernameDraft] = useState('');
   const [searchDraft, setSearchDraft] = useState('');
@@ -41,6 +44,10 @@ export default function Keluarga() {
   const topPad = Math.max(insets.top, Platform.OS === 'web' ? 67 : 0) + 12;
   const d = fam.dashboard;
   const today = dateKey(Date.now());
+  const refreshPage = useCallback(async () => {
+    await Promise.all([refreshHydration(), fam.refetch()]);
+  }, [refreshHydration, fam.refetch]);
+  const { refreshing, onRefresh } = usePullToRefresh(refreshPage);
 
   const search = useSearchFamilyUser({ username: submitted || 'xxx' }, {
     query: { queryKey: ['family', userId, 'search', submitted], enabled: Boolean(!fam.isDemo && submitted), retry: false, staleTime: 60_000 },
@@ -70,7 +77,12 @@ export default function Keluarga() {
 
   return (
     <View style={styles.root}>
-      <KeyboardAwareScrollViewCompat contentContainerStyle={[styles.content, { paddingTop: topPad }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <KeyboardAwareScrollViewCompat
+        contentContainerStyle={[styles.content, { paddingTop: topPad }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        refreshControl={<PullToRefreshControl testID="refresh-family" refreshing={refreshing} onRefresh={onRefresh} />}
+      >
         <T w="medium" style={styles.h1}>Keluarga</T>
         <T style={styles.lead}>Saling lihat progres minum harian dan kirim pengingat. Catatan rinci tetap di ponselmu.</T>
 

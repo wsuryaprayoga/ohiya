@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -21,6 +21,7 @@ import {
 import {
   Dialog, GhostButton, Icon, ICONS, LoadingScreen, Press, PrimaryButton, Sheet, StorageBanner, T, Toast, useHaptic, useToast,
 } from '@/components/ui';
+import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
 import { BodyProfileSheet, bodySummary } from '@/components/BodyProfileSheet';
 
 type Info = { title: string; message: string } | null;
@@ -84,7 +85,7 @@ export default function Profile() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { signOut, userId, user, isDemo } = useAppIdentity();
-  const { status, entries, settings, updateSettings, clearEntries } = useHydration();
+  const { status, entries, settings, updateSettings, clearEntries, refresh: refreshHydration } = useHydration();
   const queryClient = useQueryClient();
   const tap = useHaptic();
   const toast = useToast();
@@ -108,6 +109,12 @@ export default function Profile() {
   const analyticsBusy = analyticsConsent.isLoading || analyticsConsent.isFetching ||
     grantAnalyticsConsent.isPending || revokeAnalyticsConsent.isPending;
   const canEnableAnalytics = settings.age == null ? adultConfirmed : settings.age >= 18;
+  const refreshPage = useCallback(async () => {
+    const tasks: Promise<unknown>[] = [refreshHydration()];
+    if (!isDemo && userId) tasks.push(analyticsConsent.refetch());
+    await Promise.all(tasks);
+  }, [refreshHydration, isDemo, userId, analyticsConsent.refetch]);
+  const { refreshing, onRefresh } = usePullToRefresh(refreshPage);
 
   const totalMl = useMemo(() => entries.reduce((s, e) => s + e.amountMl, 0), [entries]);
   const met = useMemo(() => daysTargetMet(entries, settings.dailyTargetMl), [entries, settings.dailyTargetMl]);
@@ -172,7 +179,12 @@ export default function Profile() {
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: topPad }]} contentInsetAdjustmentBehavior="automatic" showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: topPad }]}
+        contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
+        refreshControl={<PullToRefreshControl testID="refresh-profile" refreshing={refreshing} onRefresh={onRefresh} />}
+      >
         <StorageBanner />
         <T style={{ fontSize: 18, color: palette.gray }}>Profile</T>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>

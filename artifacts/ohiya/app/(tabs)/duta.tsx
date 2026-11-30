@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Feather } from '@expo/vector-icons';
 import { Platform, ScrollView, Share, StyleSheet, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { Image } from 'expo-image';
@@ -13,6 +13,7 @@ import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollV
 import { DutaChart, monthLabel } from '@/components/DutaChart';
 import { DutaCrown } from '@/components/DutaCrown';
 import { DutaFinanceButtons } from '@/components/DutaFinance';
+import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
 import { GhostButton, Press, PrimaryButton, Skeleton, T, Toast, useToast } from '@/components/ui';
 
 const rp = (n: number) => `Rp${Math.round(n).toLocaleString('id-ID')}`;
@@ -26,7 +27,7 @@ function fmtDate(iso: string | null) {
 export default function DutaScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAppIdentity();
-  const { settings } = useHydration();
+  const { settings, refresh: refreshHydration } = useHydration();
   const duta = useDuta();
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
@@ -46,6 +47,10 @@ export default function DutaScreen() {
   const firstTime = !m?.joinedAt;
   const canEnroll = !!m && !m.active;
   const guideWidth = Math.max(240, windowWidth - 40);
+  const refreshPage = useCallback(async () => {
+    await Promise.all([refreshHydration(), duta.refetch()]);
+  }, [refreshHydration, duta.refetch]);
+  const { refreshing, onRefresh } = usePullToRefresh(refreshPage);
   const openGuide = (topic: 'syarat' | 'starter-pack') => router.push({ pathname: '/duta-guide', params: { topic } });
 
   const activate = async () => {
@@ -93,64 +98,10 @@ export default function DutaScreen() {
         contentContainerStyle={[styles.content, { paddingTop: topPad }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        refreshControl={<PullToRefreshControl testID="refresh-duta" refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <T w="light" style={{ fontSize: 14, color: palette.gray }}>Program Duta</T>
         <T w="medium" style={styles.title} numberOfLines={2}>{name}</T>
-
-        <View accessibilityLabel="Panduan Program Duta" style={styles.guideSliderWrap}>
-          <ScrollView
-            ref={guideSlider}
-            horizontal
-            pagingEnabled={false}
-            snapToInterval={guideWidth + 12}
-            snapToAlignment="start"
-            decelerationRate="fast"
-            disableIntervalMomentum
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 12 }}
-            onMomentumScrollEnd={(event) => setGuideIndex(Math.min(1, Math.round(event.nativeEvent.contentOffset.x / (guideWidth + 12))))}
-          >
-            <GuideBanner
-              width={guideWidth}
-              icon="clipboard"
-              eyebrow="MULAI DARI SINI"
-              title="Syarat Duta dan Pendaftaran"
-              description="Pahami langkah bergabung, persetujuan data, dan aturan simulasi."
-              action="Baca syarat"
-              onPress={() => openGuide('syarat')}
-              testID="duta-guide-terms"
-            />
-            <GuideBanner
-              width={guideWidth}
-              icon="package"
-              eyebrow="PANDUAN PRAKTIS"
-              title="Starter Pack Duta"
-              description="Kenali Ohiya, siapkan kode referral, lalu bagikan secara sukarela."
-              action="Lihat starter pack"
-              onPress={() => openGuide('starter-pack')}
-              testID="duta-guide-starter-pack"
-              second
-            />
-          </ScrollView>
-          <View style={styles.guidePager} accessibilityLabel="Pilihan banner panduan">
-            {[0, 1].map((index) => (
-              <Press
-                key={index}
-                testID={`duta-guide-page-${index + 1}`}
-                accessibilityLabel={`Tampilkan banner ${index + 1} dari 2`}
-                accessibilityState={{ selected: guideIndex === index }}
-                onPress={() => {
-                  setGuideIndex(index);
-                  guideSlider.current?.scrollTo({ x: index * (guideWidth + 12), animated: true });
-                }}
-                style={styles.guidePageTarget}
-              >
-                <View style={[styles.guideDot, guideIndex === index && styles.guideDotActive]} />
-              </Press>
-            ))}
-            <T style={styles.guidePagerLabel}>{guideIndex + 1} / 2</T>
-          </View>
-        </View>
 
         {duta.isDemo ? (
           <View style={styles.demoNotice}>
@@ -323,6 +274,61 @@ export default function DutaScreen() {
             </Press>
           </View>
         )}
+
+        <View accessibilityLabel="Panduan Program Duta" style={styles.guideSliderWrap}>
+          <ScrollView
+            ref={guideSlider}
+            horizontal
+            pagingEnabled={false}
+            snapToInterval={guideWidth + 12}
+            snapToAlignment="start"
+            decelerationRate="fast"
+            disableIntervalMomentum
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 12 }}
+            onMomentumScrollEnd={(event) => setGuideIndex(Math.min(1, Math.round(event.nativeEvent.contentOffset.x / (guideWidth + 12))))}
+          >
+            <GuideBanner
+              width={guideWidth}
+              icon="clipboard"
+              eyebrow="MULAI DARI SINI"
+              title="Syarat Duta dan Pendaftaran"
+              description="Pahami langkah bergabung, persetujuan data, dan aturan simulasi."
+              action="Baca syarat"
+              onPress={() => openGuide('syarat')}
+              testID="duta-guide-terms"
+            />
+            <GuideBanner
+              width={guideWidth}
+              icon="package"
+              eyebrow="PANDUAN PRAKTIS"
+              title="Starter Pack Duta"
+              description="Kenali Ohiya, siapkan kode referral, lalu bagikan secara sukarela."
+              action="Lihat starter pack"
+              onPress={() => openGuide('starter-pack')}
+              testID="duta-guide-starter-pack"
+              second
+            />
+          </ScrollView>
+          <View style={styles.guidePager} accessibilityLabel="Pilihan banner panduan">
+            {[0, 1].map((index) => (
+              <Press
+                key={index}
+                testID={`duta-guide-page-${index + 1}`}
+                accessibilityLabel={`Tampilkan banner ${index + 1} dari 2`}
+                accessibilityState={{ selected: guideIndex === index }}
+                onPress={() => {
+                  setGuideIndex(index);
+                  guideSlider.current?.scrollTo({ x: index * (guideWidth + 12), animated: true });
+                }}
+                style={styles.guidePageTarget}
+              >
+                <View style={[styles.guideDot, guideIndex === index && styles.guideDotActive]} />
+              </Press>
+            ))}
+            <T style={styles.guidePagerLabel}>{guideIndex + 1} / 2</T>
+          </View>
+        </View>
       </KeyboardAwareScrollViewCompat>
       <Toast msg={toast.msg} bottom={24} />
     </View>
@@ -387,7 +393,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: palette.white },
   content: { paddingHorizontal: 20, paddingBottom: 40 },
   title: { fontSize: 28, color: palette.navy, marginBottom: 14 },
-  guideSliderWrap: { marginBottom: 14 },
+  guideSliderWrap: { marginTop: 18, marginBottom: 0 },
   guideBanner: { minHeight: 204, borderRadius: 20, padding: 16, justifyContent: 'flex-start', overflow: 'hidden' },
   guideIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: palette.white, alignItems: 'center', justifyContent: 'center', marginBottom: 9 },
   guideEyebrow: { fontSize: 10, letterSpacing: 1, color: palette.white, opacity: 0.86 },
@@ -395,7 +401,7 @@ const styles = StyleSheet.create({
   guideDescription: { color: palette.white, opacity: 0.92, fontSize: 12, lineHeight: 17, marginTop: 4, maxWidth: 290 },
   guideAction: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 'auto', paddingTop: 10 },
   guideActionText: { color: palette.white, fontSize: 13 },
-  guidePager: { height: 26, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7, marginTop: 5 },
+  guidePager: { height: 44, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 0, marginTop: 0 },
   guidePageTarget: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   guideDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.mistBorder },
   guideDotActive: { width: 19, backgroundColor: palette.blue },

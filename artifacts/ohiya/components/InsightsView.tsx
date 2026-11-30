@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { palette } from '@/constants/colors';
@@ -7,12 +7,15 @@ import { addDays, fmtDayMonth, fmtMl, fmtTime } from '@/lib/hydration';
 import { BUCKETS, weeklyInsight } from '@/lib/insights';
 import { formatDateRange, periodStart, shiftPeriod } from '@/lib/periods';
 import { DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, StorageBanner, T } from '@/components/ui';
+import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
 
 export function InsightsView({ header }: { header?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
-  const { status, entries, settings, targetFor } = useHydration();
+  const { status, entries, settings, targetFor, refresh: refreshHydration } = useHydration();
   const [anchor, setAnchor] = useState(() => Date.now());
   const w = useMemo(() => weeklyInsight(entries, targetFor, settings.weekStart, anchor), [entries, targetFor, settings.weekStart, anchor]);
+  const refreshPage = useCallback(() => refreshHydration(), [refreshHydration]);
+  const { refreshing, onRefresh } = usePullToRefresh(refreshPage);
   const topPad = Math.max(insets.top, Platform.OS === 'web' ? 67 : 0) + 12;
   if (status !== 'ready' && status !== 'error') return <View style={[styles.root, { paddingTop: topPad }]}><LoadingScreen /></View>;
 
@@ -27,7 +30,12 @@ export function InsightsView({ header }: { header?: React.ReactNode }) {
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: topPad }]} contentInsetAdjustmentBehavior="automatic" showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: topPad }]}
+        contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
+        refreshControl={<PullToRefreshControl testID="refresh-insights" refreshing={refreshing} onRefresh={onRefresh} />}
+      >
         <StorageBanner />
         {header}
         <View style={styles.nav}>

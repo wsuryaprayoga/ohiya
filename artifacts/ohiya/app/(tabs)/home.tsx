@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,6 +14,7 @@ import { HydrationCircle } from '@/components/HydrationCircle';
 import { LogSheet } from '@/components/LogSheet';
 import { WeatherHeader } from '@/components/WeatherHeader';
 import { StepsCard, StepsCompact } from '@/components/StepsCard';
+import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
 import { DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, PrimaryButton, StorageBanner, T, Toast, useToast } from '@/components/ui';
 import { useFamily } from '@/context/FamilyContext';
 
@@ -37,8 +38,8 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAppIdentity();
-  const { dashboard: familyDashboard } = useFamily();
-  const { status, entries, settings, updateSettings, todayTarget, targetFor } = useHydration();
+  const { dashboard: familyDashboard, refetch: refreshFamily } = useFamily();
+  const { status, entries, settings, updateSettings, todayTarget, targetFor, refresh: refreshHydration } = useHydration();
   const [sheet, setSheet] = useState<{ open: boolean; type: DrinkType }>({ open: false, type: 'water' });
   const toast = useToast();
 
@@ -52,6 +53,10 @@ export default function Home() {
   const remaining = Math.max(0, todayTarget - consumed);
 
   const topPad = Math.max(insets.top, Platform.OS === 'web' ? 67 : 0) + 12;
+  const refreshPage = useCallback(async () => {
+    await Promise.all([refreshHydration(), refreshFamily()]);
+  }, [refreshHydration, refreshFamily]);
+  const { refreshing, onRefresh } = usePullToRefresh(refreshPage);
 
   if (status === 'loading' || status === 'idle') {
     return <View style={[styles.root, { paddingTop: topPad }]}><LoadingScreen /></View>;
@@ -59,7 +64,12 @@ export default function Home() {
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: topPad }]} contentInsetAdjustmentBehavior="automatic" showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: topPad }]}
+        contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
+        refreshControl={<PullToRefreshControl testID="refresh-home" refreshing={refreshing} onRefresh={onRefresh} />}
+      >
         <StorageBanner />
         <View style={styles.topRow}>
           <LinearGradient colors={[palette.gradStart, palette.gradEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.streak}>

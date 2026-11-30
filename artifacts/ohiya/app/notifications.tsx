@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -9,6 +9,7 @@ import { useAppIdentity } from '@/context/AppIdentityContext';
 import { useFamily } from '@/context/FamilyContext';
 import { useHydration } from '@/context/HydrationContext';
 import { fmtTime, nextReminder } from '@/lib/hydration';
+import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
 
 const ago = (iso: string) => {
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
@@ -24,11 +25,15 @@ export default function Notifications() {
   const toast = useToast();
   const { isSignedIn, isDemo } = useAppIdentity();
   const fam = useFamily();
-  const { settings } = useHydration();
+  const { settings, refresh: refreshHydration } = useHydration();
   const reminders = fam.dashboard?.reminders ?? [];
   const unread = reminders.filter((item) => !item.read);
   const next = nextReminder(settings.reminder);
   const topPad = Math.max(insets.top, Platform.OS === 'web' ? 67 : 0) + 12;
+  const refreshPage = useCallback(async () => {
+    await Promise.all([refreshHydration(), fam.refetch()]);
+  }, [refreshHydration, fam.refetch]);
+  const { refreshing, onRefresh } = usePullToRefresh(refreshPage);
 
   const markRead = async () => {
     const error = await fam.act({ action: 'read_reminders' });
@@ -47,6 +52,7 @@ export default function Notifications() {
       <ScrollView
         contentContainerStyle={[styles.content, { paddingTop: topPad, paddingBottom: Math.max(insets.bottom, Platform.OS === 'web' ? 34 : 20) + 28 }]}
         showsVerticalScrollIndicator={false}
+        refreshControl={<PullToRefreshControl testID="refresh-notifications" refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <View style={styles.header}>
           <Press testID="notifications-back" accessibilityLabel="Kembali" onPress={() => router.back()} style={styles.back}>

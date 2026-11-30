@@ -16,7 +16,7 @@ interface DutaContextValue {
   setMonths: (months: Months) => void;
   isLoading: boolean;
   error: string | null;
-  refetch: () => void;
+  refetch: () => Promise<void>;
   simulate: (referralCode: string) => Promise<void>;
   isSimulating: boolean;
   activitySyncError: boolean;
@@ -145,7 +145,12 @@ export function DutaProvider({ children }: { children: React.ReactNode }) {
     <Context.Provider value={{
       dashboard: isDemo ? demoDashboard : isSignedIn ? query.data : undefined, isDemo, months, setMonths,
       isLoading: !isDemo && query.isLoading, error: !isDemo && query.isError ? errorMessage(query.error) : null,
-      refetch: () => { if (!isDemo) { void query.refetch(); setSyncRetry((n) => n + 1); } },
+      refetch: async () => {
+        if (!isDemo) {
+          await query.refetch();
+          setSyncRetry((n) => n + 1);
+        }
+      },
       simulate, isSimulating: subscription.isPending,
       activitySyncError: !isDemo && userId !== null && syncFailureFor === userId,
     }}>
