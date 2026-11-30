@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { eq, inArray, or } from "drizzle-orm";
-import { db, pool, familyActionEvents, familyProfiles, familyConnections, familyDays, familyReminders, dutaMembers, dutaSimSubscriptions, dutaSimWithdrawals } from "@workspace/db";
+import { db, pool, familyActionEvents, familyProfiles, familyConnections, familyDays, familyReminders, familyPushDevices, dutaMembers, dutaSimSubscriptions, dutaSimWithdrawals } from "@workspace/db";
 import { getFamilyDashboard, performFamilyAction, searchFamilyUsername, syncFamilyProgress } from "../src/lib/family-service";
+import { checkFamilyPushReceipts, setFamilyPushDevice } from "../src/lib/family-push";
 import { transactFinance } from "../src/lib/duta-finance";
 import { familyDateBounds, validFamilyDays } from "../src/lib/family-rules";
 import { FamilyActionBody, SyncFamilyProgressBody, DutaFinanceActionBody } from "@workspace/api-zod";
@@ -23,6 +24,8 @@ test("Family consent, ownership, zero-day replacement, revocation, races and sim
     assert.equal(SyncFamilyProgressBody.safeParse({ consentToken: randomUUID(), revision: 0, days: [{ date: today, totalMl: -1, targetMl: 2500 }] }).success, false);
     assert.equal(validFamilyDays([{ date: "2026-02-30" }], now), false);
     assert.equal(validFamilyDays([{ date: today }, { date: today }], now), false);
+    assert.equal(validFamilyDays([{ date: today, totalMl: 500, lastDrinkAt: new Date(now.getTime() + 30 * 60_000) }], now), false);
+    assert.equal(validFamilyDays([{ date: today, totalMl: 0, lastDrinkAt: now.toISOString() }], now), false);
     for (let i = 0; i < 3; i++) await performFamilyAction(ids[i], { action: "set_profile", username: names[i] });
     await assert.rejects(performFamilyAction(c, { action: "set_profile", username: names[0] }), failStatus(409));
     assert.equal((await searchFamilyUsername(a, names[1].toUpperCase())).username, names[1]);
@@ -38,23 +41,49 @@ test("Family consent, ownership, zero-day replacement, revocation, races and sim
     await assert.rejects(performFamilyAction(a, { action: "set_sharing", enabled: true }), failStatus(400));
     let aa = await performFamilyAction(a, { action: "set_sharing", enabled: true, consentAcknowledged: true });
     let bb = await getFamilyDashboard(b);
-    await syncFamilyProgress(a, { consentToken: aa.consentToken!, revision: aa.revision, days: [{ date: today, totalMl: 1200, targetMl: 2600 }] });
+    await syncFamilyProgress(a, { consentToken: aa.consentToken!, revision: aa.revision, days: [{ date: today, totalMl: 1200, targetMl: 2600, lastDrinkAt: now.toISOString() }] });
     assert.equal((await getFamilyDashboard(b)).connections[0].days.length, 0, "other party must opt in");
     bb = await performFamilyAction(b, { action: "set_sharing", enabled: true, consentAcknowledged: true });
-    assert.deepEqual(bb.connections[0].days, [{ date: today, totalMl: 1200, targetMl: 2600 }]);
+    assert.deepEqual(bb.connections[0].days, [{ date: today, totalMl: 1200, targetMl: 2600, lastDrinkAt: null }]);
     assert.equal((await getFamilyDashboard(c)).connections.length, 0);
-    assert.equal(Object.keys(bb.connections[0]).some((k) => /email|userId|drink|sugar/i.test(k)), false);
+    assert.equal(Object.keys(bb.connections[0]).some((k) => /email|userId|drinkType|sugar/i.test(k)), false);
     await assert.rejects(syncFamilyProgress(a, { consentToken: aa.consentToken!, revision: aa.revision, days: [] }), failStatus(409));
+    const oldConsentToken = aa.consentToken!;
+    aa = await performFamilyAction(a, { action: "set_last_drink_consent", enabled: true, consentAcknowledged: true });
+    assert.equal((await getFamilyDashboard(b)).connections[0].days[0].lastDrinkAt, null, "one party's new consent must not expose time");
+    bb = await performFamilyAction(b, { action: "set_last_drink_consent", enabled: true, consentAcknowledged: true });
+    assert.equal(bb.connections[0].days[0].lastDrinkAt, now.toISOString(), "mutual latest-time consent exposes only the timestamp");
+    await assert.rejects(syncFamilyProgress(a, { consentToken: oldConsentToken, revision: aa.revision, days: [] }), failStatus(403));
     aa = await getFamilyDashboard(a);
     const snapshot = { consentToken: aa.consentToken!, revision: aa.revision, days: [{ date: today, totalMl: 0, targetMl: 2600 }] };
     const races = await Promise.allSettled([syncFamilyProgress(a, snapshot), syncFamilyProgress(a, snapshot)]);
     assert.equal(races.filter((r) => r.status === "fulfilled").length, 1, "optimistic snapshot revision");
     assert.equal((await getFamilyDashboard(b)).connections[0].days[0].totalMl, 0, "deletion replaces totals, never additive");
     assert.ok((await getFamilyDashboard(b)).connections[0].syncedAt);
-    await performFamilyAction(a, { action: "remind", connectionId });
-    bb = await getFamilyDashboard(b);
-    assert.equal(bb.reminders.length, 1);
-    assert.equal(bb.reminders[0].username, names[0]);
+    await assert.rejects(performFamilyAction(a, { action: "remind", connectionId }), failStatus(409), "push without an enrolled recipient device must be blocked");
+    const token = `ExpoPushToken[fixture${suffix}]`;
+    await setFamilyPushDevice(b, true, token);
+    const originalFetch = globalThis.fetch;
+    const ticketId = randomUUID();
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/push/send")) return new Response(JSON.stringify({ data: [{ status: "ok", id: ticketId }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+      if (url.endsWith("/push/getReceipts")) return new Response(JSON.stringify({ data: { [ticketId]: { status: "error", details: { error: "DeviceNotRegistered" } } } }), { status: 200, headers: { "Content-Type": "application/json" } });
+      return originalFetch(input, init);
+    };
+    try {
+      await performFamilyAction(a, { action: "remind", connectionId });
+      bb = await getFamilyDashboard(b);
+      assert.equal(bb.reminders.length, 1);
+      assert.equal(bb.reminders[0].username, names[0]);
+      assert.equal(bb.reminders[0].pushStatus, "queued");
+      await checkFamilyPushReceipts(new Date(Date.now() + 16 * 60_000));
+      bb = await getFamilyDashboard(b);
+      assert.equal(bb.reminders[0].pushStatus, "failed", "an invalid receipt marks push as failed");
+      assert.equal((await db.select().from(familyPushDevices).where(eq(familyPushDevices.userId, b))).length, 0, "invalid Expo tokens are pruned");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
     assert.equal((await performFamilyAction(b, { action: "read_reminders" })).reminders[0].read, true);
     await assert.rejects(performFamilyAction(a, { action: "remind", connectionId }), failStatus(429));
     const stale = await getFamilyDashboard(a);
@@ -114,6 +143,7 @@ test("Family consent, ownership, zero-day replacement, revocation, races and sim
   } finally {
     await db.delete(familyConnections).where(or(inArray(familyConnections.lowUserId, ids), inArray(familyConnections.highUserId, ids)));
     await db.delete(familyReminders).where(inArray(familyReminders.senderId, ids));
+    await db.delete(familyPushDevices).where(inArray(familyPushDevices.userId, ids));
     await db.delete(familyActionEvents).where(inArray(familyActionEvents.userId, ids));
     await db.delete(familyDays).where(inArray(familyDays.userId, ids));
     await db.delete(familyProfiles).where(inArray(familyProfiles.userId, ids));

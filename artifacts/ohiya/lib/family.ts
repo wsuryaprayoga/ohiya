@@ -1,17 +1,17 @@
 import { addDays, dateKey, HydrationEntry, startOfDay, TARGET_MAX, TARGET_MIN } from './hydration';
 
 /** Structural mirrors of the API schema so this file stays pure and testable. */
-export interface FDay { date: string; totalMl: number; targetMl: number }
+export interface FDay { date: string; totalMl: number; targetMl: number; lastDrinkAt: string | null }
 export interface FConnection {
   id: string; username: string; direction: 'incoming' | 'outgoing'; status: 'pending' | 'accepted';
-  sharingEnabled: boolean; days: FDay[]; syncedAt: string | null;
+   sharingEnabled: boolean; sharingLastDrinkTime: boolean; pushEnabled: boolean; days: FDay[]; syncedAt: string | null;
 }
-export interface FReminder { id: string; username: string; createdAt: string; read: boolean }
+export interface FReminder { id: string; username: string; createdAt: string; read: boolean; pushStatus: 'queued' | 'failed' }
 export interface FDashboard {
-  username: string | null; sharingEnabled: boolean; consentToken: string | null; revision: number;
+  username: string | null; sharingEnabled: boolean; sharingLastDrinkTime: boolean; pushEnabled: boolean; consentToken: string | null; revision: number;
   connections: FConnection[]; reminders: FReminder[]; serverTime: string; retentionDays: number;
 }
-export type FAction = 'set_profile' | 'set_sharing' | 'request' | 'accept' | 'reject' | 'cancel' | 'disconnect' | 'remind' | 'read_reminders';
+export type FAction = 'set_profile' | 'set_sharing' | 'set_last_drink_consent' | 'request' | 'accept' | 'reject' | 'cancel' | 'disconnect' | 'remind' | 'read_reminders';
 export interface FInput { action: FAction; username?: string; connectionId?: string; enabled?: boolean; consentAcknowledged?: boolean }
 
 export const USERNAME_RE = /^[a-z0-9_]{3,24}$/;
@@ -24,10 +24,12 @@ export function buildFamilyDays(entries: HydrationEntry[], targetFor: (t: number
   const today = startOfDay(now);
   const from = addDays(today, -(n - 1));
   const totals = new Map<string, number>();
+  const latest = new Map<string, number>();
   for (const e of entries) {
     if (e.timestamp < from || e.timestamp >= addDays(today, 1)) continue;
     const k = dateKey(e.timestamp);
     totals.set(k, (totals.get(k) ?? 0) + e.amountMl);
+    latest.set(k, Math.max(latest.get(k) ?? 0, e.timestamp));
   }
   const out: FDay[] = [];
   for (let i = 0; i < n; i++) {
@@ -37,13 +39,14 @@ export function buildFamilyDays(entries: HydrationEntry[], targetFor: (t: number
       date: k,
       totalMl: Math.min(100000, Math.max(0, Math.round(totals.get(k) ?? 0))),
       targetMl: Math.min(TARGET_MAX, Math.max(TARGET_MIN, Math.round(targetFor(t)))),
+      lastDrinkAt: latest.has(k) ? new Date(latest.get(k)!).toISOString() : null,
     });
   }
   return out;
 }
 
 export function snapshotSignature(token: string, days: FDay[]) {
-  return `${token}|${days.map((d) => `${d.date}:${d.totalMl}:${d.targetMl}`).join(',')}`;
+  return `${token}|${days.map((d) => `${d.date}:${d.totalMl}:${d.targetMl}:${d.lastDrinkAt ?? ''}`).join(',')}`;
 }
 
 export function weekSummary(days: FDay[], todayKey: string) {
@@ -64,6 +67,9 @@ function demoDays(seed: number, now: number, target: number): FDay[] {
   const pattern = [0.82, 1.04, 0.66, 1.1, 0.93, 0.48, 1.02, 0.88, 0.71, 1.06, 0.97, 0.59, 1.0, 0.36];
   return buildFamilyDays([], () => target, now).map((d, i) => ({
     ...d, totalMl: Math.round((pattern[(i + seed) % pattern.length] * target) / 50) * 50,
+    lastDrinkAt: d.date === dateKey(now)
+      ? new Date(now - Math.min(32 * 60_000, now - startOfDay(now))).toISOString()
+      : null,
   }));
 }
 
@@ -72,14 +78,12 @@ export function createDemoFamily(now = Date.now()): DemoFamilyState {
   return {
     sentReminders: {},
     dashboard: {
-      username: 'satria_demo', sharingEnabled: true, consentToken: 'demo-token-1', revision: 1, retentionDays: 14,
+      username: 'satria_demo', sharingEnabled: true, sharingLastDrinkTime: true, pushEnabled: false, consentToken: 'demo-token-2', revision: 2, retentionDays: 14,
       serverTime: new Date(now).toISOString(),
       connections: [
-        { id: 'demo-c1', username: 'rina_ibu', direction: 'outgoing', status: 'accepted', sharingEnabled: true, days: demoDays(0, now, 2250), syncedAt: iso(42 * 60000) },
-        { id: 'demo-c2', username: 'budi_ayah', direction: 'incoming', status: 'accepted', sharingEnabled: true, days: demoDays(5, now, 2750), syncedAt: iso(5 * 3600000) },
-        { id: 'demo-c3', username: 'nadia_adik', direction: 'incoming', status: 'pending', sharingEnabled: false, days: [], syncedAt: null },
+        { id: 'demo-c1', username: 'rina_ibu', direction: 'outgoing', status: 'accepted', sharingEnabled: true, sharingLastDrinkTime: true, pushEnabled: true, days: demoDays(0, now, 2250), syncedAt: iso(42 * 60000) },
       ],
-      reminders: [{ id: 'demo-r1', username: 'rina_ibu', createdAt: iso(25 * 60000), read: false }],
+      reminders: [{ id: 'demo-r1', username: 'rina_ibu', createdAt: iso(25 * 60000), read: false, pushStatus: 'queued' }],
     },
   };
 }
@@ -100,7 +104,12 @@ export function demoFamilyReduce(state: DemoFamilyState, input: FInput, now = Da
     case 'set_sharing': {
       if (input.enabled && input.consentAcknowledged !== true) return { state, error: 'Persetujuan berbagi diperlukan.' };
       const enabled = Boolean(input.enabled);
-      return next({ sharingEnabled: enabled, consentToken: enabled ? `demo-token-${d.revision + 1}` : null, revision: d.revision + 1 });
+      return next({ sharingEnabled: enabled, sharingLastDrinkTime: enabled ? d.sharingLastDrinkTime : false, consentToken: enabled ? `demo-token-${d.revision + 1}` : null, revision: d.revision + 1 });
+    }
+    case 'set_last_drink_consent': {
+      if (input.enabled && input.consentAcknowledged !== true) return { state, error: 'Persetujuan waktu minum terakhir diperlukan.' };
+      if (input.enabled && !d.sharingEnabled) return { state, error: 'Aktifkan berbagi ringkasan terlebih dahulu.' };
+      return next({ sharingLastDrinkTime: Boolean(input.enabled), consentToken: `demo-token-${d.revision + 1}`, revision: d.revision + 1 });
     }
     case 'request': {
       if (!d.username) return { state, error: 'Atur username terlebih dahulu.' };
@@ -110,14 +119,14 @@ export function demoFamilyReduce(state: DemoFamilyState, input: FInput, now = Da
       const existing = d.connections.find((c) => c.username === u);
       if (existing?.status === 'accepted' || existing?.direction === 'outgoing') return { state, error: 'Sudah terhubung atau permintaan sudah dikirim.' };
       if (existing && existing.direction === 'incoming') {
-        return next({ connections: d.connections.map((c) => (c.id === existing.id ? { ...c, status: 'accepted', sharingEnabled: true, days: demoDays(3, now, 2500), syncedAt: new Date(now).toISOString() } : c)) });
+        return next({ connections: d.connections.map((c) => (c.id === existing.id ? { ...c, status: 'accepted', sharingEnabled: true, sharingLastDrinkTime: true, days: demoDays(3, now, 2500), syncedAt: new Date(now).toISOString() } : c)) });
       }
-      return next({ connections: [...d.connections, { id: `demo-${now}`, username: u, direction: 'outgoing', status: 'pending', sharingEnabled: false, days: [], syncedAt: null }] });
+      return next({ connections: [...d.connections, { id: `demo-${now}`, username: u, direction: 'outgoing', status: 'pending', sharingEnabled: false, sharingLastDrinkTime: false, pushEnabled: false, days: [], syncedAt: null }] });
     }
     case 'accept': {
       const c = conn(input.connectionId);
       if (!c || c.direction !== 'incoming' || c.status !== 'pending') return { state, error: 'Permintaan tidak ditemukan.' };
-      return next({ connections: d.connections.map((x) => (x.id === c.id ? { ...x, status: 'accepted', sharingEnabled: true, days: demoDays(3, now, 2500), syncedAt: new Date(now).toISOString() } : x)) });
+      return next({ connections: d.connections.map((x) => (x.id === c.id ? { ...x, status: 'accepted', sharingEnabled: true, sharingLastDrinkTime: true, days: demoDays(3, now, 2500), syncedAt: new Date(now).toISOString() } : x)) });
     }
     case 'reject':
     case 'cancel':

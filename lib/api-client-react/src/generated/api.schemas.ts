@@ -18,6 +18,8 @@ export interface FamilyDay {
      * @maximum 5000
      */
   targetMl: number;
+  /** @nullable */
+  lastDrinkAt: string | null;
 }
 
 export type FamilyConnectionDirection = typeof FamilyConnectionDirection[keyof typeof FamilyConnectionDirection];
@@ -42,22 +44,38 @@ export interface FamilyConnection {
   direction: FamilyConnectionDirection;
   status: FamilyConnectionStatus;
   sharingEnabled: boolean;
+  /** The peer has separately consented to sharing last drink times */
+  sharingLastDrinkTime: boolean;
+  /** The peer has at least one registered push device */
+  pushEnabled: boolean;
   days: FamilyDay[];
   /** @nullable */
   syncedAt: string | null;
 }
+
+export type FamilyReminderPushStatus = typeof FamilyReminderPushStatus[keyof typeof FamilyReminderPushStatus];
+
+
+export const FamilyReminderPushStatus = {
+  queued: 'queued',
+  failed: 'failed',
+} as const;
 
 export interface FamilyReminder {
   id: string;
   username: string;
   createdAt: string;
   read: boolean;
+  pushStatus: FamilyReminderPushStatus;
 }
 
 export interface FamilyDashboard {
   /** @nullable */
   username: string | null;
   sharingEnabled: boolean;
+  sharingLastDrinkTime: boolean;
+  /** This user has at least one registered push device */
+  pushEnabled: boolean;
   /** @nullable */
   consentToken: string | null;
   revision: number;
@@ -78,6 +96,7 @@ export type FamilyActionInputAction = typeof FamilyActionInputAction[keyof typeo
 export const FamilyActionInputAction = {
   set_profile: 'set_profile',
   set_sharing: 'set_sharing',
+  set_last_drink_consent: 'set_last_drink_consent',
   request: 'request',
   accept: 'accept',
   reject: 'reject',
@@ -97,6 +116,20 @@ export interface FamilyActionInput {
   connectionId?: string;
   enabled?: boolean;
   consentAcknowledged?: boolean;
+}
+
+export interface FamilyPushDeviceInput {
+  enabled: boolean;
+  /**
+     * Private device token; never returned in API responses or logs
+     * @maxLength 256
+     * @pattern ^(Expo|Exponent)PushToken\[[A-Za-z0-9._-]+\]$
+     */
+  expoPushToken?: string;
+}
+
+export interface FamilyPushDeviceResult {
+  pushEnabled: boolean;
 }
 
 export interface FamilyProgressInput {

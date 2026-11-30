@@ -202,7 +202,8 @@ test('family snapshot: 14 local days, zero days included, aggregates only', () =
   assert.equal(days[13].totalMl, 500);
   assert.equal(days[0].date, '2026-03-07');
   assert.equal(days.filter((d) => d.totalMl === 0).length, 13);
-  assert.deepEqual(Object.keys(days[0]).sort(), ['date', 'targetMl', 'totalMl']);
+  assert.equal(days[13].lastDrinkAt, new Date(now).toISOString());
+  assert.deepEqual(Object.keys(days[0]).sort(), ['date', 'lastDrinkAt', 'targetMl', 'totalMl']);
   const after = family.buildFamilyDays(entries.slice(1), () => 2500, now);
   assert.notEqual(family.snapshotSignature('t', days), family.snapshotSignature('t', after));
   assert.equal(family.isValidUsername('Ab'), false);
@@ -211,6 +212,10 @@ test('family snapshot: 14 local days, zero days included, aggregates only', () =
 
 test('demo family reducer: self, duplicate, cross request, reminder throttle', () => {
   let st = family.createDemoFamily(date(2026, 3, 20));
+  assert.equal(st.dashboard.connections.length, 1);
+  assert.equal(st.dashboard.connections[0].username, 'rina_ibu');
+  assert.ok(st.dashboard.connections[0].days.at(-1).lastDrinkAt);
+  assert.equal(st.dashboard.pushEnabled, false);
   assert.ok(family.demoFamilyReduce(st, { action: 'request', username: 'satria_demo' }).error);
   assert.ok(family.demoFamilyReduce(st, { action: 'request', username: 'rina_ibu' }).error);
   let r = family.demoFamilyReduce(st, { action: 'request', username: 'nadia_adik' });

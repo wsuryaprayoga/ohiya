@@ -2,9 +2,10 @@ import { Router, type IRouter, type ErrorRequestHandler } from "express";
 import { getAuth } from "@clerk/express";
 import {
   FamilyActionBody, GetFamilyDashboardResponse, SearchFamilyUserQueryParams,
-  SearchFamilyUserResponse, SyncFamilyProgressBody,
+  SearchFamilyUserResponse, SetFamilyPushDeviceBody, SetFamilyPushDeviceResponse, SyncFamilyProgressBody,
 } from "@workspace/api-zod";
 import { getFamilyDashboard, performFamilyAction, searchFamilyUsername, syncFamilyProgress } from "../lib/family-service";
+import { removeFamilyPushDevices, setFamilyPushDevice } from "../lib/family-push";
 import { DomainError } from "../lib/domain-error";
 
 const router: IRouter = Router();
@@ -47,6 +48,16 @@ router.put("/family/progress", async (req, res): Promise<void> => {
   }).strict().safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: "Ringkasan hanya boleh berisi tanggal, total dan target." }); return; }
   await syncFamilyProgress(getAuth(req).userId!, parsed.data);
+  res.sendStatus(204);
+});
+router.put("/family/push-device", async (req, res): Promise<void> => {
+  const parsed = SetFamilyPushDeviceBody.strict().safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "Pengaturan notifikasi perangkat tidak valid." }); return; }
+  const result = await setFamilyPushDevice(getAuth(req).userId!, parsed.data.enabled, parsed.data.expoPushToken);
+  res.json(SetFamilyPushDeviceResponse.parse(result));
+});
+router.delete("/family/push-device", async (req, res): Promise<void> => {
+  await removeFamilyPushDevices(getAuth(req).userId!);
   res.sendStatus(204);
 });
 const onError: ErrorRequestHandler = (error, req, res, next) => {

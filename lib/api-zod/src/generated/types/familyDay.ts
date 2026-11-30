@@ -19,4 +19,6 @@ export interface FamilyDay {
      * @maximum 5000
      */
   targetMl: number;
+  /** @nullable */
+  lastDrinkAt: Date | null;
 }

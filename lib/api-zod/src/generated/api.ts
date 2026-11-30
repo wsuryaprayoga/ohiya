@@ -23,6 +23,8 @@ export const getFamilyDashboardResponseConnectionsItemDaysItemTargetMlMax = 5000
 export const GetFamilyDashboardResponse = zod.object({
   "username": zod.string().nullable(),
   "sharingEnabled": zod.boolean(),
+  "sharingLastDrinkTime": zod.boolean(),
+  "pushEnabled": zod.boolean().describe('This user has at least one registered push device'),
   "consentToken": zod.string().nullable(),
   "revision": zod.int(),
   "connections": zod.array(zod.object({
@@ -31,10 +33,13 @@ export const GetFamilyDashboardResponse = zod.object({
   "direction": zod.enum(['incoming', 'outgoing']),
   "status": zod.enum(['pending', 'accepted']),
   "sharingEnabled": zod.boolean(),
+  "sharingLastDrinkTime": zod.boolean().describe('The peer has separately consented to sharing last drink times'),
+  "pushEnabled": zod.boolean().describe('The peer has at least one registered push device'),
   "days": zod.array(zod.object({
   "date": zod.string().regex(getFamilyDashboardResponseConnectionsItemDaysItemDateRegExp),
   "totalMl": zod.int().min(getFamilyDashboardResponseConnectionsItemDaysItemTotalMlMin).max(getFamilyDashboardResponseConnectionsItemDaysItemTotalMlMax),
-  "targetMl": zod.int().min(getFamilyDashboardResponseConnectionsItemDaysItemTargetMlMin).max(getFamilyDashboardResponseConnectionsItemDaysItemTargetMlMax)
+  "targetMl": zod.int().min(getFamilyDashboardResponseConnectionsItemDaysItemTargetMlMin).max(getFamilyDashboardResponseConnectionsItemDaysItemTargetMlMax),
+  "lastDrinkAt": zod.coerce.date().nullable()
 })),
   "syncedAt": zod.string().nullable()
 })),
@@ -42,7 +47,8 @@ export const GetFamilyDashboardResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "createdAt": zod.string(),
-  "read": zod.boolean()
+  "read": zod.boolean(),
+  "pushStatus": zod.enum(['queued', 'failed'])
 })),
   "serverTime": zod.string(),
   "retentionDays": zod.int()
@@ -75,7 +81,7 @@ export const familyActionBodyUsernameMax = 24;
 
 
 export const FamilyActionBody = zod.object({
-  "action": zod.enum(['set_profile', 'set_sharing', 'request', 'accept', 'reject', 'cancel', 'disconnect', 'remind', 'read_reminders']),
+  "action": zod.enum(['set_profile', 'set_sharing', 'set_last_drink_consent', 'request', 'accept', 'reject', 'cancel', 'disconnect', 'remind', 'read_reminders']),
   "username": zod.string().min(familyActionBodyUsernameMin).max(familyActionBodyUsernameMax).optional(),
   "connectionId": zod.uuid().optional(),
   "enabled": zod.boolean().optional(),
@@ -94,6 +100,8 @@ export const familyActionResponseConnectionsItemDaysItemTargetMlMax = 5000;
 export const FamilyActionResponse = zod.object({
   "username": zod.string().nullable(),
   "sharingEnabled": zod.boolean(),
+  "sharingLastDrinkTime": zod.boolean(),
+  "pushEnabled": zod.boolean().describe('This user has at least one registered push device'),
   "consentToken": zod.string().nullable(),
   "revision": zod.int(),
   "connections": zod.array(zod.object({
@@ -102,10 +110,13 @@ export const FamilyActionResponse = zod.object({
   "direction": zod.enum(['incoming', 'outgoing']),
   "status": zod.enum(['pending', 'accepted']),
   "sharingEnabled": zod.boolean(),
+  "sharingLastDrinkTime": zod.boolean().describe('The peer has separately consented to sharing last drink times'),
+  "pushEnabled": zod.boolean().describe('The peer has at least one registered push device'),
   "days": zod.array(zod.object({
   "date": zod.string().regex(familyActionResponseConnectionsItemDaysItemDateRegExp),
   "totalMl": zod.int().min(familyActionResponseConnectionsItemDaysItemTotalMlMin).max(familyActionResponseConnectionsItemDaysItemTotalMlMax),
-  "targetMl": zod.int().min(familyActionResponseConnectionsItemDaysItemTargetMlMin).max(familyActionResponseConnectionsItemDaysItemTargetMlMax)
+  "targetMl": zod.int().min(familyActionResponseConnectionsItemDaysItemTargetMlMin).max(familyActionResponseConnectionsItemDaysItemTargetMlMax),
+  "lastDrinkAt": zod.coerce.date().nullable()
 })),
   "syncedAt": zod.string().nullable()
 })),
@@ -113,7 +124,8 @@ export const FamilyActionResponse = zod.object({
   "id": zod.string(),
   "username": zod.string(),
   "createdAt": zod.string(),
-  "read": zod.boolean()
+  "read": zod.boolean(),
+  "pushStatus": zod.enum(['queued', 'failed'])
 })),
   "serverTime": zod.string(),
   "retentionDays": zod.int()
@@ -142,11 +154,37 @@ export const SyncFamilyProgressBody = zod.object({
   "days": zod.array(zod.object({
   "date": zod.string().regex(syncFamilyProgressBodyDaysItemDateRegExp),
   "totalMl": zod.int().min(syncFamilyProgressBodyDaysItemTotalMlMin).max(syncFamilyProgressBodyDaysItemTotalMlMax),
-  "targetMl": zod.int().min(syncFamilyProgressBodyDaysItemTargetMlMin).max(syncFamilyProgressBodyDaysItemTargetMlMax)
+  "targetMl": zod.int().min(syncFamilyProgressBodyDaysItemTargetMlMin).max(syncFamilyProgressBodyDaysItemTargetMlMax),
+  "lastDrinkAt": zod.coerce.date().nullable()
 })).max(syncFamilyProgressBodyDaysMax)
 })
 
 export const SyncFamilyProgressResponse = zod.void()
+
+
+/**
+ * @summary Register this user's device for private family nudge push notifications
+ */
+export const setFamilyPushDeviceBodyExpoPushTokenMax = 256;
+
+
+export const setFamilyPushDeviceBodyExpoPushTokenRegExp = new RegExp('^(Expo|Exponent)PushToken\\[[A-Za-z0-9._-]+\\]$');
+
+
+export const SetFamilyPushDeviceBody = zod.object({
+  "enabled": zod.boolean(),
+  "expoPushToken": zod.string().max(setFamilyPushDeviceBodyExpoPushTokenMax).regex(setFamilyPushDeviceBodyExpoPushTokenRegExp).optional().describe('Private device token; never returned in API responses or logs')
+})
+
+export const SetFamilyPushDeviceResponse = zod.object({
+  "pushEnabled": zod.boolean()
+})
+
+
+/**
+ * @summary Remove current user's registered push devices, including before sign-out
+ */
+export const RemoveFamilyPushDevicesResponse = zod.void()
 
 
 /**

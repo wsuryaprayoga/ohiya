@@ -12,6 +12,9 @@ export interface FamilyDashboard {
   /** @nullable */
   username: string | null;
   sharingEnabled: boolean;
+  sharingLastDrinkTime: boolean;
+  /** This user has at least one registered push device */
+  pushEnabled: boolean;
   /** @nullable */
   consentToken: string | null;
   revision: number;

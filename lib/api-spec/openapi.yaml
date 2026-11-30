@@ -84,6 +84,32 @@ paths:
         "401": { description: Sign-in required }
         "403": { description: Sharing disabled or consent expired }
         "409": { description: Outdated snapshot revision }
+  /family/push-device:
+    put:
+      operationId: setFamilyPushDevice
+      tags: [family]
+      summary: Register this user's device for private family nudge push notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FamilyPushDeviceInput" }
+      responses:
+        "200":
+          description: Device status without returning its push token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FamilyPushDeviceResult" }
+        "400": { description: Invalid device token }
+        "401": { description: Sign-in required }
+        "429": { description: Too many devices }
+    delete:
+      operationId: removeFamilyPushDevices
+      tags: [family]
+      summary: Remove current user's registered push devices, including before sign-out
+      responses:
+        "204": { description: Push devices removed }
+        "401": { description: Sign-in required }
   /duta/finance:
     get:
       operationId: getDutaFinance
@@ -441,36 +467,42 @@ components:
     FamilyDay:
       type: object
       additionalProperties: false
-      required: [date, totalMl, targetMl]
+      required: [date, totalMl, targetMl, lastDrinkAt]
       properties:
         date: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
         totalMl: { type: integer, minimum: 0, maximum: 100000 }
         targetMl: { type: integer, minimum: 1000, maximum: 5000 }
+        lastDrinkAt: { type: [string, "null"], format: date-time }
     FamilyConnection:
       type: object
-      required: [id, username, direction, status, sharingEnabled, days, syncedAt]
+      required: [id, username, direction, status, sharingEnabled, sharingLastDrinkTime, pushEnabled, days, syncedAt]
       properties:
         id: { type: string }
         username: { type: string }
         direction: { type: string, enum: [incoming, outgoing] }
         status: { type: string, enum: [pending, accepted] }
         sharingEnabled: { type: boolean }
+        sharingLastDrinkTime: { type: boolean, description: The peer has separately consented to sharing last drink times }
+        pushEnabled: { type: boolean, description: The peer has at least one registered push device }
         days: { type: array, items: { $ref: "#/components/schemas/FamilyDay" } }
         syncedAt: { type: [string, "null"] }
     FamilyReminder:
       type: object
-      required: [id, username, createdAt, read]
+      required: [id, username, createdAt, read, pushStatus]
       properties:
         id: { type: string }
         username: { type: string }
         createdAt: { type: string }
         read: { type: boolean }
+        pushStatus: { type: string, enum: [queued, failed] }
     FamilyDashboard:
       type: object
-      required: [username, sharingEnabled, consentToken, revision, connections, reminders, serverTime, retentionDays]
+      required: [username, sharingEnabled, sharingLastDrinkTime, pushEnabled, consentToken, revision, connections, reminders, serverTime, retentionDays]
       properties:
         username: { type: [string, "null"] }
         sharingEnabled: { type: boolean }
+        sharingLastDrinkTime: { type: boolean }
+        pushEnabled: { type: boolean, description: This user has at least one registered push device }
         consentToken: { type: [string, "null"] }
         revision: { type: integer }
         connections: { type: array, items: { $ref: "#/components/schemas/FamilyConnection" } }
@@ -487,11 +519,28 @@ components:
       additionalProperties: false
       required: [action]
       properties:
-        action: { type: string, enum: [set_profile, set_sharing, request, accept, reject, cancel, disconnect, remind, read_reminders] }
+        action: { type: string, enum: [set_profile, set_sharing, set_last_drink_consent, request, accept, reject, cancel, disconnect, remind, read_reminders] }
         username: { type: string, minLength: 3, maxLength: 24 }
         connectionId: { type: string, format: uuid }
         enabled: { type: boolean }
         consentAcknowledged: { type: boolean }
+    FamilyPushDeviceInput:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        expoPushToken:
+          type: string
+          maxLength: 256
+          pattern: '^(Expo|Exponent)PushToken\[[A-Za-z0-9._-]+\]$'
+          description: Private device token; never returned in API responses or logs
+    FamilyPushDeviceResult:
+      type: object
+      additionalProperties: false
+      required: [pushEnabled]
+      properties:
+        pushEnabled: { type: boolean }
     FamilyProgressInput:
       type: object
       additionalProperties: false

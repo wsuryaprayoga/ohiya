@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
-import { db, familyProfiles, familyConnections, familyDays, familyReminders, familyActionEvents, type FamilyProfile } from "@workspace/db";
+import { db, familyProfiles, familyConnections, familyDays, familyReminders, familyActionEvents, familyPushDevices, familyPushReceipts, type FamilyProfile } from "@workspace/db";
 import type { FamilyActionInput, FamilyProgressInput } from "@workspace/api-zod";
 import { DomainError } from "./domain-error";
-import { FAMILY_RETENTION_DAYS, familyDateBounds, familyPair, normalizedUsername, USERNAME_PATTERN, validFamilyDays } from "./family-rules";
+import { FAMILY_LAST_DRINK_CONSENT_VERSION, FAMILY_RETENTION_DAYS, familyDateBounds, familyPair, normalizedUsername, USERNAME_PATTERN, validFamilyDays } from "./family-rules";
+import { deliverFamilyNudge } from "./family-push";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -25,6 +26,7 @@ async function cleanup(tx: Tx) {
   await tx.delete(familyDays).where(lt(familyDays.date, start));
   await tx.delete(familyReminders).where(lt(familyReminders.createdAt, new Date(Date.now() - 14 * 86400000)));
   await tx.delete(familyActionEvents).where(lt(familyActionEvents.createdAt, new Date(Date.now() - 86400000)));
+  await tx.delete(familyPushReceipts).where(lt(familyPushReceipts.createdAt, new Date(Date.now() - 86400000)));
 }
 export async function purgeExpiredFamilyData() {
   await db.transaction(async (tx) => { await lock(tx); await cleanup(tx); });
@@ -39,7 +41,8 @@ async function enforceActionLimit(tx: Tx, userId: string, peerId: string, kind: 
       "Pengingat ke orang yang sama dibatasi sekali per jam; maksimal 10 per jam." :
       "Permintaan ke orang yang sama dibatasi sekali per jam; maksimal 10 per jam.");
   }
-  await tx.insert(familyActionEvents).values({ userId, peerId, kind });
+  const [event] = await tx.insert(familyActionEvents).values({ userId, peerId, kind }).returning({ id: familyActionEvents.id });
+  return event.id;
 }
 async function clearUnneededDays(tx: Tx, userId: string) {
   const [accepted] = await tx.select({ id: familyConnections.id }).from(familyConnections)
@@ -56,6 +59,12 @@ async function dashboard(tx: Tx, userId: string) {
   const links = await tx.select().from(familyConnections).where(ownConnections(userId)).orderBy(desc(familyConnections.createdAt));
   const peerIds = links.map((c) => c.lowUserId === userId ? c.highUserId : c.lowUserId);
   const profiles = peerIds.length ? await tx.select().from(familyProfiles).where(inArray(familyProfiles.userId, peerIds)) : [];
+  const pushOwnerIds = [...new Set([userId, ...peerIds])];
+  const pushDevices = pushOwnerIds.length
+    ? await tx.select({ userId: familyPushDevices.userId }).from(familyPushDevices).where(inArray(familyPushDevices.userId, pushOwnerIds))
+    : [];
+  const pushEnabledIds = new Set(pushDevices.map((d) => d.userId));
+  const lastDrinkEnabled = (p: FamilyProfile) => p.lastDrinkConsentVersion === FAMILY_LAST_DRINK_CONSENT_VERSION;
   const visibleIds = self.sharingEnabled
     ? links.filter((c) => c.status === "accepted").map((c) => c.lowUserId === userId ? c.highUserId : c.lowUserId)
       .filter((id) => profiles.some((p) => p.userId === id && p.sharingEnabled))
@@ -65,22 +74,29 @@ async function dashboard(tx: Tx, userId: string) {
   const received = await tx.select().from(familyReminders).where(eq(familyReminders.recipientId, userId))
     .orderBy(desc(familyReminders.createdAt)).limit(50);
   return {
-    username: self.username, sharingEnabled: self.sharingEnabled, consentToken: self.consentToken,
+    username: self.username, sharingEnabled: self.sharingEnabled,
+    sharingLastDrinkTime: lastDrinkEnabled(self), pushEnabled: pushEnabledIds.has(userId),
+    consentToken: self.consentToken,
     revision: self.revision, serverTime: new Date().toISOString(), retentionDays: FAMILY_RETENTION_DAYS,
     connections: links.map((c) => {
       const peer = profiles.find((p) => p.userId === (c.lowUserId === userId ? c.highUserId : c.lowUserId))!;
       const visible = visibleIds.includes(peer.userId);
+      const showLastDrink = visible && lastDrinkEnabled(self) && lastDrinkEnabled(peer);
       return {
         id: c.id, username: peer.username!, direction: c.requesterId === userId ? "outgoing" : "incoming",
         status: c.status, sharingEnabled: visible,
-        days: visible ? daily.filter((d) => d.userId === peer.userId).map(({ date, totalMl, targetMl }) => ({ date, totalMl, targetMl })) : [],
+        sharingLastDrinkTime: visible && lastDrinkEnabled(peer),
+        pushEnabled: c.status === "accepted" && pushEnabledIds.has(peer.userId),
+        days: visible ? daily.filter((d) => d.userId === peer.userId).map(({ date, totalMl, targetMl, lastDrinkAt }) => ({
+          date, totalMl, targetMl, lastDrinkAt: showLastDrink ? lastDrinkAt?.toISOString() ?? null : null,
+        })) : [],
         syncedAt: visible ? peer.syncedAt?.toISOString() ?? null : null,
       };
     }),
     reminders: received.filter((r) => links.some((c) => c.id === r.connectionId && c.status === "accepted"))
       .map((r) => ({
         id: r.id, username: profiles.find((p) => p.userId === r.senderId)!.username!,
-        createdAt: r.createdAt.toISOString(), read: r.read,
+        createdAt: r.createdAt.toISOString(), read: r.read, pushStatus: r.pushStatus,
       })),
   };
 }
@@ -95,10 +111,11 @@ export async function searchFamilyUsername(userId: string, username: string) {
   return { username: peer && peer.userId !== userId ? peer.username : null };
 }
 export async function performFamilyAction(userId: string, data: FamilyActionInput) {
-  return db.transaction(async (tx) => {
+  const outcome = await db.transaction(async (tx) => {
     await lock(tx);
     await cleanup(tx);
     const self = await ensureProfile(tx, userId);
+    let nudge: { id: string; eventId: string } | null = null;
     if (data.action === "set_profile") {
       const username = normalizedUsername(data.username ?? "");
       if (!USERNAME_PATTERN.test(username)) throw new DomainError(400, "Gunakan username 3–24 huruf kecil, angka, atau garis bawah.");
@@ -111,12 +128,27 @@ export async function performFamilyAction(userId: string, data: FamilyActionInpu
       if (!self.username) throw new DomainError(400, "Atur username terlebih dahulu.");
       if (self.sharingEnabled !== data.enabled) {
         await tx.update(familyProfiles).set({
-          sharingEnabled: data.enabled, consentToken: randomUUID(), revision: 0, syncedAt: null,
+          sharingEnabled: data.enabled,
+          ...(data.enabled ? {} : { lastDrinkConsentVersion: 0 }),
+          consentToken: randomUUID(), revision: 0, syncedAt: null,
         }).where(eq(familyProfiles.userId, userId));
         await tx.delete(familyDays).where(eq(familyDays.userId, userId));
       }
       if (!data.enabled) await tx.delete(familyReminders)
         .where(or(eq(familyReminders.senderId, userId), eq(familyReminders.recipientId, userId)));
+    } else if (data.action === "set_last_drink_consent") {
+      if (typeof data.enabled !== "boolean" || (data.enabled && data.consentAcknowledged !== true))
+        throw new DomainError(400, "Konfirmasi persetujuan waktu minum terakhir diperlukan.");
+      if (data.enabled && !self.sharingEnabled)
+        throw new DomainError(409, "Aktifkan berbagi ringkasan harian terlebih dahulu.");
+      const nextVersion = data.enabled ? FAMILY_LAST_DRINK_CONSENT_VERSION : 0;
+      if (self.lastDrinkConsentVersion !== nextVersion) {
+        await tx.update(familyProfiles).set({
+          lastDrinkConsentVersion: nextVersion,
+          consentToken: randomUUID(), revision: 0, syncedAt: null,
+        }).where(eq(familyProfiles.userId, userId));
+        if (!data.enabled) await tx.update(familyDays).set({ lastDrinkAt: null }).where(eq(familyDays.userId, userId));
+      }
     } else if (data.action === "request") {
       if (!self.username) throw new DomainError(400, "Atur username terlebih dahulu.");
       const username = normalizedUsername(data.username ?? "");
@@ -160,12 +192,31 @@ export async function performFamilyAction(userId: string, data: FamilyActionInpu
         const [peer] = await tx.select().from(familyProfiles).where(eq(familyProfiles.userId, peerId));
         if (link.status !== "accepted" || !self.sharingEnabled || !peer.sharingEnabled)
           throw new DomainError(403, "Pengingat hanya untuk koneksi diterima yang sama-sama berbagi.");
-        await enforceActionLimit(tx, userId, peerId, "remind");
-        await tx.insert(familyReminders).values({ connectionId: link.id, senderId: userId, recipientId: peerId });
+        const [device] = await tx.select({ token: familyPushDevices.expoPushToken }).from(familyPushDevices)
+          .where(eq(familyPushDevices.userId, peerId)).limit(1);
+        if (!device) throw new DomainError(409, "Penerima belum mengaktifkan notifikasi di perangkat. Nudge tidak dikirim.");
+        const eventId = await enforceActionLimit(tx, userId, peerId, "remind");
+        const [created] = await tx.insert(familyReminders)
+          .values({ connectionId: link.id, senderId: userId, recipientId: peerId })
+          .returning({ id: familyReminders.id });
+        nudge = { id: created.id, eventId };
       }
     }
-    return dashboard(tx, userId);
+    return { dashboard: await dashboard(tx, userId), nudge };
   });
+  if (outcome.nudge) {
+    try {
+      await deliverFamilyNudge(userId, outcome.nudge.id);
+    } catch (error) {
+      await db.update(familyReminders).set({ pushStatus: "failed" })
+        .where(eq(familyReminders.id, outcome.nudge.id));
+      if (error instanceof DomainError && error.status === 409)
+        await db.delete(familyActionEvents).where(eq(familyActionEvents.id, outcome.nudge.eventId));
+      throw error;
+    }
+    return getFamilyDashboard(userId);
+  }
+  return outcome.dashboard;
 }
 export async function syncFamilyProgress(userId: string, data: FamilyProgressInput) {
   if (!validFamilyDays(data.days)) throw new DomainError(400, "Kirim maksimal 14 tanggal unik dalam rentang dua minggu terakhir.");
@@ -180,7 +231,10 @@ export async function syncFamilyProgress(userId: string, data: FamilyProgressInp
     if (!accepted) throw new DomainError(403, "Belum ada koneksi yang diterima.");
     await cleanup(tx);
     await tx.delete(familyDays).where(eq(familyDays.userId, userId));
-    if (data.days.length) await tx.insert(familyDays).values(data.days.map((d) => ({ ...d, userId })));
+    if (data.days.length) await tx.insert(familyDays).values(data.days.map((d) => ({
+      ...d, lastDrinkAt: self.lastDrinkConsentVersion === FAMILY_LAST_DRINK_CONSENT_VERSION ? d.lastDrinkAt : null,
+      userId,
+    })));
     await tx.update(familyProfiles).set({ revision: self.revision + 1, syncedAt: new Date() }).where(eq(familyProfiles.userId, userId));
   });
 }

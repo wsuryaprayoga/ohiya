@@ -15,6 +15,10 @@ export interface FamilyConnection {
   direction: FamilyConnectionDirection;
   status: FamilyConnectionStatus;
   sharingEnabled: boolean;
+  /** The peer has separately consented to sharing last drink times */
+  sharingLastDrinkTime: boolean;
+  /** The peer has at least one registered push device */
+  pushEnabled: boolean;
   days: FamilyDay[];
   /** @nullable */
   syncedAt: string | null;

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Platform, View } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -13,7 +13,8 @@ import {
   Fredoka_600SemiBold,
   useFonts,
 } from '@expo-google-fonts/fredoka';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -37,6 +38,19 @@ const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '';
 const proxyUrl = process.env.EXPO_PUBLIC_CLERK_PROXY_URL || undefined;
 
 function RootLayoutNav() {
+  const router = useRouter();
+  const lastResponse = Notifications.useLastNotificationResponse();
+  const handledResponse = useRef<string | null>(null);
+  useEffect(() => {
+    const response = lastResponse;
+    if (!response || response.notification.request.content.data?.type !== 'family-nudge') return;
+    const id = response.notification.request.identifier;
+    if (handledResponse.current === id) return;
+    handledResponse.current = id;
+    router.navigate('/(tabs)/keluarga');
+    void Notifications.clearLastNotificationResponseAsync();
+  }, [lastResponse, router]);
+
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.white } }}>
       {/* These screens animate their own content. A second native-stack fade

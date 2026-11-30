@@ -46,6 +46,8 @@ import type {
   FamilyActionInput,
   FamilyDashboard,
   FamilyProgressInput,
+  FamilyPushDeviceInput,
+  FamilyPushDeviceResult,
   FamilySearchResult,
   GetAdminAnalyticsActivityParams,
   GetAdminAnalyticsCohortsParams,
@@ -469,6 +471,168 @@ export const useSyncFamilyProgress = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getSyncFamilyProgressMutationOptions(options), queryClient);
+    }
+
+export const getSetFamilyPushDeviceUrl = () => {
+
+
+
+
+  return `/api/family/push-device`
+}
+
+/**
+ * @summary Register this user's device for private family nudge push notifications
+ */
+export const setFamilyPushDevice = async (familyPushDeviceInput: FamilyPushDeviceInput, options?: Parameters<typeof customFetch>[1]): Promise<FamilyPushDeviceResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<FamilyPushDeviceResult>(getSetFamilyPushDeviceUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(familyPushDeviceInput)
+  }
+);}
+
+
+
+
+
+export const getSetFamilyPushDeviceMutationKey = () => ['setFamilyPushDevice'] as const;
+
+export const getSetFamilyPushDeviceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setFamilyPushDevice>>, TError,SetFamilyPushDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setFamilyPushDevice>>, TError,SetFamilyPushDeviceMutationVariables, TContext> => {
+
+const mutationKey = getSetFamilyPushDeviceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setFamilyPushDevice>>, SetFamilyPushDeviceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  setFamilyPushDevice(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetFamilyPushDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof setFamilyPushDevice>>>
+    export type SetFamilyPushDeviceMutationBody = BodyType<FamilyPushDeviceInput>
+    export type SetFamilyPushDeviceMutationError = ErrorType<void>
+    export type SetFamilyPushDeviceMutationVariables = {data: BodyType<FamilyPushDeviceInput>}
+
+    /**
+ * @summary Register this user's device for private family nudge push notifications
+ */
+export const useSetFamilyPushDevice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setFamilyPushDevice>>, TError,SetFamilyPushDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setFamilyPushDevice>>,
+        TError,
+        SetFamilyPushDeviceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetFamilyPushDeviceMutationOptions(options), queryClient);
+    }
+
+export const getRemoveFamilyPushDevicesUrl = () => {
+
+
+
+
+  return `/api/family/push-device`
+}
+
+/**
+ * @summary Remove current user's registered push devices, including before sign-out
+ */
+export const removeFamilyPushDevices = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRemoveFamilyPushDevicesUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveFamilyPushDevicesMutationKey = () => ['removeFamilyPushDevices'] as const;
+
+export const getRemoveFamilyPushDevicesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeFamilyPushDevices>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeFamilyPushDevices>>, TError,void, TContext> => {
+
+const mutationKey = getRemoveFamilyPushDevicesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeFamilyPushDevices>>, void> = () => {
+
+
+          return  removeFamilyPushDevices(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveFamilyPushDevicesMutationResult = NonNullable<Awaited<ReturnType<typeof removeFamilyPushDevices>>>
+
+    export type RemoveFamilyPushDevicesMutationError = ErrorType<void>
+
+
+    /**
+ * @summary Remove current user's registered push devices, including before sign-out
+ */
+export const useRemoveFamilyPushDevices = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeFamilyPushDevices>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeFamilyPushDevices>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRemoveFamilyPushDevicesMutationOptions(options), queryClient);
     }
 
 export const getGetDutaFinanceUrl = () => {
