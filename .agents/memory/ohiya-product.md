@@ -27,11 +27,11 @@ The body profile must include gender (Laki-laki/Perempuan), age (5–70 years), 
 
 **How to apply:** Keep these options and age limits when extending the local body profile.
 
-The APK demo uses Satria without real Google login; the Google button is a mockup. Duta UI must also appear for this demo account.
+The APK demo and Replit web preview use Satria without real Google login; the Replit web preview opens directly as Satria, while the APK keeps its mock Google button. Normal builds keep real authentication.
 
-**Why:** The user approved bypassing login for the APK demo only and explicitly requested Duta UI on that account.
+**Why:** The user approved a Satria demo without real login for the APK, then explicitly extended it to the Replit web preview.
 
-**How to apply:** Preserve real authentication in normal builds and the admin dashboard. Label example Duta data clearly and never send demo membership, referral, or activity writes to the server.
+**How to apply:** Keep demo mode limited to the APK demo profile and Replit development preview; preserve real authentication in normal builds and the admin dashboard. Label example Duta data clearly and never send demo membership, referral, or activity writes to the server.
 
 The user selected both demo and real accounts for the Performa, Duta, steps, and Keluarga iteration. Keluarga connects family or friends by username and mutual approval to share daily and weekly hydration progress.
 

@@ -1,8 +1,11 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
+import { Platform } from 'react-native';
 import { useAuth, useUser } from '@clerk/expo';
 import { removeFamilyPushDevices } from '@workspace/api-client-react';
 
-export const IS_DEMO_BUILD = process.env.EXPO_PUBLIC_DEMO_MODE === 'true';
+const WEB_PREVIEW_DEMO = Platform.OS === 'web' && process.env.EXPO_PUBLIC_WEB_DEMO_MODE === 'true';
+export const IS_DEMO_BUILD = WEB_PREVIEW_DEMO ||
+  (Platform.OS !== 'web' && process.env.EXPO_PUBLIC_DEMO_MODE === 'true');
 export const DEMO_USER_ID = 'demo_satria';
 export const DEMO_USER_NAME = 'Satria';
 
@@ -26,7 +29,7 @@ interface AppIdentity {
 const IdentityContext = createContext<AppIdentity | null>(null);
 
 export function DemoIdentityProvider({ children }: { children: React.ReactNode }) {
-  const [isSignedIn, setIsSignedIn] = useState(false);
+  const [isSignedIn, setIsSignedIn] = useState(WEB_PREVIEW_DEMO);
   const user = useMemo<AppIdentityUser | null>(
     () => isSignedIn
       ? { firstName: DEMO_USER_NAME, fullName: DEMO_USER_NAME, primaryEmailAddress: null }
