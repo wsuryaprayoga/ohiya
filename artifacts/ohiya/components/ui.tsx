@@ -13,6 +13,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts, palette } from '@/constants/colors';
@@ -123,18 +124,19 @@ export function GhostButton({ label, onPress, tone = 'blue', style }: { label: s
 }
 
 /* ---------- Sheet ---------- */
-export function Sheet({ visible, onClose, children, title }: { visible: boolean; onClose: () => void; children: React.ReactNode; title?: string }) {
+export function Sheet({ visible, onClose, children, title, keyboardAware = false }: { visible: boolean; onClose: () => void; children: React.ReactNode; title?: string; keyboardAware?: boolean }) {
   const insets = useSafeAreaInsets();
+  const Container = keyboardAware && Platform.OS !== 'web' ? KeyboardAvoidingView : View;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={s.sheetWrap}>
+      <Container style={s.sheetWrap} {...(keyboardAware && Platform.OS !== 'web' ? { behavior: 'padding' as const } : {})}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Tutup" />
         <View style={[s.sheet, { paddingBottom: Math.max(insets.bottom, Platform.OS === 'web' ? 34 : 16) + 8 }]}>
           <View style={s.grabber} />
           {title ? <T w="medium" style={s.sheetTitle}>{title}</T> : null}
           {children}
         </View>
-      </View>
+      </Container>
     </Modal>
   );
 }

@@ -8,8 +8,9 @@ import { fonts, palette } from '@/constants/colors';
 import { useAppIdentity } from '@/context/AppIdentityContext';
 import { apiMessage, useFamily } from '@/context/FamilyContext';
 import { useHydration } from '@/context/HydrationContext';
-import { dateKey, HARI_PENDEK } from '@/lib/hydration';
-import { canSeeProgress, DEMO_DIRECTORY, FDay, isValidUsername, normalizeUsername, weekSummary } from '@/lib/family';
+import { dateKey } from '@/lib/hydration';
+import { familyToday } from '@/lib/display-summaries';
+import { canSeeProgress, DEMO_DIRECTORY, FDay, isValidUsername, normalizeUsername } from '@/lib/family';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
 import { Dialog, Press, PrimaryButton, Skeleton, T, Toast, useToast } from '@/components/ui';
@@ -157,7 +158,7 @@ export default function Keluarga() {
                   </Press>
                   <Press testID={`family-disconnect-${c.username}`} accessibilityLabel={`Putuskan ${c.username}`} onPress={() => setConfirm({ kind: 'disconnect', c })} style={[styles.iconBtn, { backgroundColor: palette.dangerSoft }]}><Feather name="user-x" size={16} color={palette.danger} /></Press>
                 </View>
-                {canSeeProgress(d, c) && c.days.length ? (
+                {canSeeProgress(d, c) ? (
                   <>
                     <View style={styles.todaySummary}>
                       <View style={{ flex: 1 }}>
@@ -177,7 +178,7 @@ export default function Keluarga() {
                         </T>
                       </View>
                     </View>
-                    <MiniWeek days={c.days} today={today} stale={fam.isStale} />
+                    <TodayProgress days={c.days} today={today} stale={fam.isStale} />
                     {!fam.isDemo && !c.pushEnabled ? <T style={[styles.small, { color: palette.slate }]}>@{c.username} belum mengaktifkan notifikasi push.</T> : null}
                   </>
                 ) : (
@@ -316,30 +317,16 @@ function SyncLine() {
   );
 }
 
-function MiniWeek({ days, today, label, stale }: { days: FDay[]; today: string; label?: string; stale?: boolean }) {
-  const w = weekSummary(days, today);
-  const todayDay = days.find((x) => x.date === today);
-  const pct = todayDay ? Math.round((todayDay.totalMl / todayDay.targetMl) * 100) : null;
+function TodayProgress({ days, today, stale }: { days: FDay[]; today: string; stale?: boolean }) {
+  const summary = familyToday(days, today);
+  const pct = summary.percent;
   return (
-    <View style={{ marginTop: 12 }}>
-      {label ? <T style={[styles.small, { marginBottom: 6 }]}>{label}</T> : null}
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-        <T w="medium" style={{ fontSize: 20, color: palette.navy }}>{todayDay ? `${todayDay.totalMl.toLocaleString('id-ID')} ml` : '-'}</T>
-        <T style={styles.small}>{todayDay ? `hari ini · ${pct}% dari ${todayDay.targetMl.toLocaleString('id-ID')} ml` : 'belum ada data hari ini'}{stale ? ' (data lama)' : ''}</T>
+    <View style={{ marginTop: 12 }} testID="family-today-progress">
+      <T style={styles.small}>{summary.targetMl ? `${pct}% dari target ${summary.targetMl.toLocaleString('id-ID')} ml hari ini` : 'Belum ada pencatatan hari ini'}{stale ? ' · belum tersinkron' : ''}</T>
+      <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.min(100, pct) }}
+        style={{ height: 7, borderRadius: 4, backgroundColor: palette.track, overflow: 'hidden', marginTop: 8 }}>
+        <View style={{ height: '100%', width: `${Math.min(100, pct)}%`, backgroundColor: palette.blue }} />
       </View>
-      <View style={styles.bars}>
-        {w.days.map((x) => {
-          const r = Math.min(1, x.totalMl / x.targetMl);
-          const dt = new Date(`${x.date}T12:00:00`);
-          return (
-            <View key={x.date} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
-              <View style={styles.barTrack}><View style={[styles.barFill, { height: `${Math.max(r * 100, x.totalMl ? 6 : 0)}%` }, r >= 1 && { backgroundColor: palette.blue }]} /></View>
-              <T style={{ fontSize: 10, color: x.date === today ? palette.blueDeep : palette.slate }}>{HARI_PENDEK[dt.getDay()]}</T>
-            </View>
-          );
-        })}
-      </View>
-      <T style={styles.small}>7 hari: {w.met} hari capai target · rata-rata {w.avg.toLocaleString('id-ID')} ml</T>
     </View>
   );
 }
@@ -373,7 +360,4 @@ const styles = StyleSheet.create({
   iconBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: palette.mist, alignItems: 'center', justifyContent: 'center' },
   nudgeButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
   empty: { alignItems: 'center', gap: 6, padding: 20, borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.mistBorder, marginTop: 10 },
-  bars: { flexDirection: 'row', gap: 6, height: 70, marginTop: 10, marginBottom: 4 },
-  barTrack: { flex: 1, width: 14, borderRadius: 7, backgroundColor: palette.track, justifyContent: 'flex-end', overflow: 'hidden' },
-  barFill: { width: '100%', borderRadius: 7, backgroundColor: palette.trackFill },
 });

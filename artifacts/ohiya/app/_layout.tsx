@@ -22,6 +22,7 @@ import { HydrationProvider } from '@/context/HydrationContext';
 import { DutaProvider } from '@/context/DutaContext';
 import { StepsProvider } from '@/context/StepsContext';
 import { FamilyProvider } from '@/context/FamilyContext';
+import { ReminderInboxProvider } from '@/context/ReminderInboxContext';
 import { ClerkIdentityBridge, DemoIdentityProvider, IS_DEMO_BUILD } from '@/context/AppIdentityContext';
 import { T } from '@/components/ui';
 import { palette } from '@/constants/colors';
@@ -76,6 +77,7 @@ function AppProviders() {
         <DutaProvider>
           <StepsProvider>
             <FamilyProvider>
+              <ReminderInboxProvider>
               <GestureHandlerRootView style={{ flex: 1 }}>
                 <KeyboardProvider>
                   <StatusBar style="dark" />
@@ -83,6 +85,7 @@ function AppProviders() {
                   {Platform.OS !== 'web' && !IS_DEMO_BUILD ? <NativeFamilyNotificationRouting /> : null}
                 </KeyboardProvider>
               </GestureHandlerRootView>
+              </ReminderInboxProvider>
             </FamilyProvider>
           </StepsProvider>
         </DutaProvider>

@@ -19,7 +19,7 @@ export default function Performa() {
     <View style={{ marginBottom: 14 }}>
       <T w="medium" style={styles.h1}>Performa</T>
       <View style={styles.switch} accessibilityRole="tablist">
-        {(['riwayat', 'wawasan'] as const).map((k) => (
+        {(['wawasan', 'riwayat'] as const).map((k) => (
           <Press key={k} testID={`performa-${k}`} haptics="select" accessibilityRole="tab" accessibilityState={{ selected: section === k }} onPress={() => setSection(k)} style={[styles.item, section === k && styles.on]}>
             <T w="medium" style={{ fontSize: 14, color: section === k ? palette.blueDeep : palette.slate }}>{k === 'riwayat' ? 'Riwayat' : 'Wawasan'}</T>
           </Press>

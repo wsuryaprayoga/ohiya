@@ -39,7 +39,7 @@ For demo UI, omit the explanatory Duta and Keluarga banners and sample-username 
 
 **How to apply:** Keep the demo screens uncluttered without hiding whether financial amounts are simulated.
 
-The user selected both demo and real accounts for the Performa, Duta, steps, and Keluarga iteration. Keluarga connects family or friends by username and mutual approval to share daily and weekly hydration progress.
+The user selected both demo and real accounts for the Performa, Duta, steps, and Keluarga iteration. Keluarga connects family or friends by username and mutual approval to share hydration progress.
 
 **Why:** The user chose “Demo dan akun sungguhan” after being told real Keluarga requires login and consent to send progress summaries to the server while detailed drink records remain local.
 
@@ -50,3 +50,15 @@ The user wants Keluarga to show connected members rather than a personal achieve
 **Why:** The user explicitly chose pair-only visibility, aggregate plus last-drink-time sharing, and incoming push nudges in Home notifications.
 
 **How to apply:** Show a clear consent disclosure when a request is sent or accepted; never reveal progress until both sides consent for that pair. Keep the demo connection local and never represent demo nudges as real push delivery.
+
+Kartu Keluarga hanya menampilkan jumlah minum hari ini, terakhir minum, dan indikator pencapaian hari ini; tidak perlu grafik atau ringkasan tujuh hari.
+
+**Why:** Pengguna meminta ringkasan harian yang simpel, bukan tujuh hari pencatatan.
+
+**How to apply:** Jangan memakai data kemarin untuk mengisi hari tanpa catatan; cakupan berbagi dan retensi ringkasan tetap terpisah dari tampilan kartu.
+
+Informasi panjang analitik pada Profil disembunyikan, bukan fitur analitiknya dimatikan. Pengiriman yang sudah diizinkan tetap berjalan; kontrol izin dan Kebijakan Privasi tetap tersedia.
+
+**Why:** Pengguna mengklarifikasi: “Tidak dihapus tetapi hanya informasinya saja yang dihide. Jadi tetap analitik tetap berjalan.” Rencana yang disetujui mempertahankan perilaku berbasis izin.
+
+**How to apply:** Jangan menafsirkan penyederhanaan tampilan sebagai izin mengaktifkan pelacakan diam-diam atau memperluas jenis data yang dikirim.

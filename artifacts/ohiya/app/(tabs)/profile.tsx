@@ -321,14 +321,12 @@ export default function Profile() {
         <View style={[styles.card, { marginTop: 12 }]}>
           <Row
             testID="analytics-consent"
-            label="Analitik agregat (opsional)"
-            sub={isDemo
-              ? 'Analitik tidak dikirim pada mode demo.'
-              : analyticsConsent.isError
+            label="Analitik"
+            sub={analyticsConsent.isError
               ? 'Status persetujuan tidak dapat dimuat.'
               : analyticsConsent.data?.enabled && analyticsConsent.data.noticeVersion !== ANALYTICS_NOTICE_VERSION
                 ? 'Kebijakan berubah; matikan lalu aktifkan kembali untuk menyetujui versi terbaru.'
-                : 'Isi ringkasan tidak berisi nama/email, volume, jenis minuman, atau profil tubuh.'}
+                : undefined}
             right={
               <SettingSwitch
                 testID="analytics-consent-toggle"
@@ -346,20 +344,14 @@ export default function Profile() {
               onPress={() => setAnalyticsConsent(true)}
             />
           ) : null}
-          <View style={styles.analyticsNotice}>
-            <T style={styles.rowSub}>
-              Jika aktif, Ohiya! mengirim kategori jumlah catatan setelah izin, pencapaian target, platform, dan versi aplikasi.
-              Data dihapus otomatis dalam 180 hari; izin bisa dicabut kapan saja.
-            </T>
-          </View>
-          {settings.age == null ? (
+          {!isDemo && settings.age == null ? (
             <Row
               testID="analytics-adult-attestation"
               label="Saya berusia 18 tahun ke atas"
               sub="Konfirmasi ini diperlukan untuk ikut berbagi analitik."
               right={<SettingSwitch value={adultConfirmed} onValueChange={setAdultConfirmed} disabled={analyticsBusy} />}
             />
-          ) : settings.age < 18 ? (
+          ) : !isDemo && settings.age != null && settings.age < 18 ? (
             <View style={styles.analyticsNotice}>
               <T style={styles.rowSub}>Analitik tidak tersedia untuk pengguna di bawah 18 tahun. Usia tidak dikirim ke server.</T>
             </View>

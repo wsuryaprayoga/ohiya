@@ -1,4 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
+import { growthTotals } from '@/lib/display-summaries';
 import { Feather } from '@expo/vector-icons';
 import { Platform, ScrollView, Share, StyleSheet, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { Image } from 'expo-image';
@@ -242,6 +243,16 @@ export default function DutaScreen() {
                       <T w="medium" style={{ fontSize: 12, color: months === n ? palette.white : palette.blue }}>{n} bln</T>
                     </Press>
                   ))}
+                </View>
+              </View>
+              <View testID="duta-period-totals" style={{ flexDirection: 'row', gap: 20, paddingVertical: 12 }}>
+                <View style={{ flex: 1 }}>
+                  <T w="medium" style={{ fontSize: 23 }}>{growthTotals(d.chart).recruits.toLocaleString('id-ID')}</T>
+                  <T style={styles.note}>Rekrutan · {months} bulan</T>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <T w="medium" style={{ fontSize: 23 }}>{growthTotals(d.chart).network.toLocaleString('id-ID')}</T>
+                  <T style={styles.note}>Jaringan level 2 · {months} bulan</T>
                 </View>
               </View>
               {d.chart.length ? (

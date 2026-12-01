@@ -2,6 +2,7 @@
  * Ohiya! design tokens — sourced from the user's Figma.
  */
 export const palette = {
+  black: '#000000',
   navy: '#022351',
   ink: '#182d40',
   inkSoft: '#173747',

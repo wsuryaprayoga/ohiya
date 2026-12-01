@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { fonts, palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
@@ -16,6 +16,8 @@ export function LogSheet({
   editing?: HydrationEntry | null;
   onSaved: (ok: boolean, msg: string) => void;
 }) {
+  const scroll = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const showAmount = () => { if (preset === 'custom') scroll.current?.scrollToEnd({ animated: false }); };
   const { addEntry, updateEntry, status, settings } = useHydration();
   const [type, setType] = useState<DrinkType>(initialType);
   const [preset, setPreset] = useState<number | 'custom'>(250);
@@ -65,8 +67,10 @@ export function LogSheet({
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title={editing ? 'Ubah Catatan' : 'Catat Hidrasi'}>
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <Sheet visible={visible} onClose={onClose} keyboardAware title={editing ? 'Ubah Catatan' : 'Catat Hidrasi'}>
+      <ScrollView ref={scroll} style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 10 }}
+        onLayout={showAmount} onContentSizeChange={showAmount}
+        keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {editing ? <T style={styles.hint}>Dicatat pukul {fmtTime(editing.timestamp)}</T> : null}
         <T style={styles.label}>Jenis minuman</T>
         <View style={styles.drinkRow}>
@@ -128,6 +132,7 @@ export function LogSheet({
                 placeholderTextColor="#b5b5b5"
                 style={styles.input}
                 autoFocus
+                onFocus={showAmount}
                 returnKeyType="done"
                 onSubmitEditing={save}
               />
@@ -138,6 +143,7 @@ export function LogSheet({
             </T>
           </View>
         ) : null}
+      </ScrollView>
         <PrimaryButton
           testID="save-entry"
           label={saving ? 'Menyimpan...' : editing ? 'Simpan Perubahan' : `+ Catat ${invalid ? '' : `${amount} ml`}`}
@@ -145,7 +151,6 @@ export function LogSheet({
           disabled={invalid || saving || sugarMissing || status !== 'ready'}
           style={{ marginTop: 18 }}
         />
-      </ScrollView>
     </Sheet>
   );
 }

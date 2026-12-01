@@ -7,7 +7,7 @@ const path = require('node:path');
 const ts = require('typescript');
 
 const output = fs.mkdtempSync(path.join(os.tmpdir(), 'ohiya-logic-'));
-for (const name of ['hydration', 'body-profile', 'periods', 'weather', 'history-chart', 'insights', 'activity', 'family', 'finance']) {
+for (const name of ['hydration', 'body-profile', 'periods', 'weather', 'history-chart', 'insights', 'activity', 'family', 'finance', 'reminder-inbox', 'display-summaries']) {
   const input = fs.readFileSync(path.join(__dirname, '..', 'lib', `${name}.ts`), 'utf8');
   const compiled = ts.transpileModule(input, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   fs.writeFileSync(path.join(output, `${name}.js`), compiled.outputText);
@@ -21,6 +21,77 @@ const historyChart = require(path.join(output, 'history-chart.js'));
 const activity = require(path.join(output, 'activity.js'));
 const family = require(path.join(output, 'family.js'));
 const finance = require(path.join(output, 'finance.js'));
+const inbox = require(path.join(output, 'reminder-inbox.js'));
+const display = require(path.join(output, 'display-summaries.js'));
+test('Duta totals use only the selected 3, 6 or 12 chart months, including empty data', () => {
+  const chart = Array.from({ length: 12 }, (_, i) => ({ recruits: i + 1, network: i * 2 }));
+  assert.deepEqual(display.growthTotals(chart.slice(-3)), { recruits: 33, network: 60 });
+  assert.deepEqual(display.growthTotals(chart.slice(-6)), { recruits: 57, network: 102 });
+  assert.deepEqual(display.growthTotals(chart), { recruits: 78, network: 132 });
+  assert.deepEqual(display.growthTotals([]), { recruits: 0, network: 0 });
+});
+test('family today never uses yesterday and avoids division by zero', () => {
+  const yesterday = { date: '2026-11-30', totalMl: 3000, targetMl: 2000, lastDrinkAt: '2026-11-30T12:00:00Z' };
+  assert.deepEqual(display.familyToday([yesterday], '2026-12-01'), { totalMl: 0, targetMl: 0, lastDrinkAt: null, percent: 0 });
+  assert.equal(display.familyToday([{ ...yesterday, date: '2026-12-01', targetMl: 0 }], '2026-12-01').percent, 0);
+  assert.equal(display.familyToday([{ ...yesterday, date: '2026-12-01' }], '2026-12-01').percent, 150);
+});
+test('family nudges and scheduled reminders share chronology and unread state', () => {
+  const messages = [
+    { id: 'family-1', timestamp: 200, read: false }, { id: 'schedule-1', timestamp: 300, read: true },
+    { id: 'schedule-2', timestamp: 500, read: false }, { id: 'family-2', timestamp: 100, read: false },
+  ];
+  const result = inbox.chronologicalInbox(messages, 400);
+  assert.deepEqual(result.map((m) => m.id), ['schedule-1', 'family-1', 'family-2']);
+  assert.equal(result.filter((m) => !m.read).length, 2);
+  assert.equal(messages.length, 4);
+});
+const schedule = { enabled: true, intervalHours: 2, startHour: 7, endHour: 21 };
+const at = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
+test('scheduled inbox starts without historical or future messages', () => {
+  const state = inbox.advanceInbox(null, schedule, at(1, 10));
+  assert.deepEqual(state.messages, []);
+  assert.equal(state.cursor, at(1, 10));
+});
+test('only elapsed reminder slots are generated once, newest first', () => {
+  const initial = inbox.advanceInbox(null, schedule, at(1, 6));
+  const updated = inbox.advanceInbox(initial, schedule, at(1, 11));
+  assert.deepEqual(updated.messages.map((m) => m.timestamp), [at(1, 11), at(1, 9), at(1, 7)]);
+  assert.equal(inbox.advanceInbox(updated, schedule, at(1, 11, 30)).messages.length, 3);
+});
+test('read state survives persistence and new reminders remain unread', () => {
+  const initial = inbox.advanceInbox(null, schedule, at(1, 6));
+  const state = inbox.advanceInbox(initial, schedule, at(1, 7));
+  state.messages[0].read = true;
+  const saved = inbox.parseInbox(JSON.stringify(state));
+  const next = inbox.advanceInbox(saved, schedule, at(1, 9));
+  assert.equal(next.messages[0].read, false);
+  assert.equal(next.messages[1].read, true);
+  assert.equal(state.messages.length, 1);
+});
+test('disabled or changed schedule never backfills imaginary messages', () => {
+  const initial = inbox.advanceInbox(null, schedule, at(1, 6));
+  const changed = inbox.advanceInbox(initial, { ...schedule, intervalHours: 1 }, at(1, 15));
+  assert.equal(changed.messages.length, 0);
+  assert.equal(inbox.advanceInbox(initial, { ...schedule, enabled: false }, at(1, 15)).messages.length, 0);
+  assert.equal(inbox.advanceInbox(null, { ...schedule, intervalHours: 0 }, at(1, 15)).messages.length, 0);
+});
+test('reminders roll over midnight with no midnight or out-of-hours slot', () => {
+  const initial = inbox.advanceInbox(null, schedule, at(1, 20));
+  const next = inbox.advanceInbox(initial, schedule, at(2, 7));
+  assert.deepEqual(next.messages.map((m) => m.timestamp), [at(2, 7), at(1, 21)]);
+});
+test('offline catch-up is bounded, unique, and never dated in the future', () => {
+  const initial = inbox.advanceInbox(null, schedule, at(1, 6));
+  const next = inbox.advanceInbox(initial, schedule, at(20, 10));
+  assert.ok(next.messages.length <= 100);
+  assert.ok(next.messages.every((m) => m.timestamp <= at(20, 10) && m.timestamp >= at(13, 10)));
+  assert.equal(new Set(next.messages.map((m) => m.id)).size, next.messages.length);
+});
+test('malformed stored reminders fail explicitly instead of erasing read history', () => {
+  assert.throws(() => inbox.parseInbox('{'));
+  assert.throws(() => inbox.parseInbox('{"cursor":0,"schedule":"x","messages":[{}]}'));
+});
 const date = (year, month, day) => new Date(year, month - 1, day, 12).getTime();
 
 test('old local records and settings survive the body profile extension', () => {

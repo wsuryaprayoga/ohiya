@@ -13,7 +13,8 @@ import {
 import { HydrationCircle } from '@/components/HydrationCircle';
 import { LogSheet } from '@/components/LogSheet';
 import { WeatherHeader } from '@/components/WeatherHeader';
-import { StepsCard, StepsCompact } from '@/components/StepsCard';
+import { StepsCompact } from '@/components/StepsCard';
+import { useReminderInbox } from '@/context/ReminderInboxContext';
 import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
 import { DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, PrimaryButton, StorageBanner, T, Toast, useToast } from '@/components/ui';
 import { useFamily } from '@/context/FamilyContext';
@@ -48,7 +49,8 @@ export default function Home() {
   const streak = useMemo(() => currentStreak(entries, targetFor), [entries, targetFor]);
   const last = useMemo(() => entries.reduce<(typeof entries)[number] | null>((a, e) => (!a || e.timestamp > a.timestamp ? e : a), null), [entries]);
   const next = nextReminder(settings.reminder);
-  const unreadNudges = familyDashboard?.reminders.filter((item) => !item.read).length ?? 0;
+  const inbox = useReminderInbox();
+  const unreadNudges = (familyDashboard?.reminders.filter((item) => !item.read && new Date(item.createdAt).getTime() <= Date.now()).length ?? 0) + inbox.messages.filter((item) => !item.read && item.timestamp <= Date.now()).length;
   const name = settings.displayName || user?.firstName || 'Teman';
   const remaining = Math.max(0, todayTarget - consumed);
 
@@ -101,8 +103,7 @@ export default function Home() {
           </View>
         </View>
 
-        <WeatherHeader name={name} date={fmtLongDate(Date.now())} stepsControl={<StepsCompact />} />
-        <StepsCard onToast={(m, ok) => toast.show(m, ok ? 'ok' : 'err')} />
+        <WeatherHeader name={name} date={fmtLongDate(Date.now())} stepsControl={<StepsCompact onToast={(m, ok) => toast.show(m, ok ? 'ok' : 'err')} />} />
 
         <View style={{ marginTop: 18 }}>
           <HydrationCircle consumedMl={consumed} targetMl={todayTarget} />
