@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSearchFamilyUser, type FamilyConnection } from '@workspace/api-client-react';
 import { fonts, palette } from '@/constants/colors';
@@ -13,7 +14,7 @@ import { familyToday } from '@/lib/display-summaries';
 import { canSeeProgress, DEMO_DIRECTORY, FDay, isValidUsername, normalizeUsername } from '@/lib/family';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
-import { Dialog, Press, PrimaryButton, Skeleton, T, Toast, useToast } from '@/components/ui';
+import { Dialog, Press, Skeleton, T, Toast, useToast } from '@/components/ui';
 
 const ago = (iso: string | null) => {
   if (!iso) return 'belum pernah';
@@ -32,11 +33,11 @@ type Confirm = { kind: 'remind' | 'disconnect' | 'reject' | 'cancel'; c: FamilyC
 
 export default function Keluarga() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { userId } = useAppIdentity();
   const fam = useFamily();
   const { refresh: refreshHydration } = useHydration();
   const toast = useToast();
-  const [usernameDraft, setUsernameDraft] = useState('');
   const [searchDraft, setSearchDraft] = useState('');
   const [submitted, setSubmitted] = useState('');
   const [demoResult, setDemoResult] = useState<string | null | undefined>(undefined);
@@ -102,33 +103,59 @@ export default function Keluarga() {
             <T style={{ color: palette.danger, fontSize: 14 }}>{fam.error ?? 'Keluarga belum tersedia.'}</T>
             <Press testID="family-retry" onPress={fam.refetch} style={[styles.pill, { backgroundColor: palette.danger, marginTop: 12 }]}><T w="medium" style={styles.pillText}>Coba lagi</T></Press>
           </View>
-        ) : !d.username ? (
-          <View style={styles.card}>
-            <T w="medium" style={styles.h2}>Buat username</T>
-            <T style={styles.body}>Username unik ini satu-satunya yang terlihat oleh koneksimu. Email dan profil tubuh tidak dibagikan.</T>
-            <View style={styles.inputRow}>
-              <T style={styles.at}>@</T>
-              <TextInput testID="family-username" value={usernameDraft} onChangeText={(v) => setUsernameDraft(v.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24))} autoCapitalize="none" autoCorrect={false} placeholder="contoh: satria_01" placeholderTextColor="#a9b4bf" style={styles.input} />
-            </View>
-            <T style={styles.small}>3-24 karakter: huruf kecil, angka, garis bawah.</T>
-            <PrimaryButton testID="family-username-save" label={fam.busy ? 'Menyimpan...' : 'Simpan username'} disabled={!isValidUsername(usernameDraft) || fam.busy} onPress={() => void run({ action: 'set_profile', username: usernameDraft }, 'Username tersimpan')} style={{ marginTop: 14 }} />
-          </View>
         ) : (
           <>
             <SyncLine />
 
-            {incoming.length ? (
-              <View style={styles.card}>
-                <T w="medium" style={styles.h2}>Permintaan masuk</T>
-                {incoming.map((c) => (
-                  <View key={c.id} style={styles.reqRow}>
-                    <T style={{ flex: 1, fontSize: 15, color: palette.ink }}>@{c.username}</T>
-                    <Press testID={`family-accept-${c.username}`} disabled={fam.busy} onPress={() => setConsentIntent({ kind: 'accept', c })} style={styles.pill}><T w="medium" style={styles.pillText}>Terima</T></Press>
-                    <Press testID={`family-reject-${c.username}`} disabled={fam.busy} onPress={() => setConfirm({ kind: 'reject', c })} style={[styles.pill, styles.ghost]}><T w="medium" style={[styles.pillText, { color: palette.slate }]}>Tolak</T></Press>
+            <View style={styles.card} testID="family-add-section">
+              <T w="medium" style={styles.h2}>Tambah keluarga</T>
+              {!d.username ? (
+                <>
+                  <T style={styles.body}>Atur username keluarga di Profil sebelum mencari anggota keluarga.</T>
+                  <Press testID="family-open-profile" onPress={() => router.navigate('/profile')} style={[styles.pill, { alignSelf: 'flex-start', marginTop: 12 }]}>
+                    <T w="medium" style={styles.pillText}>Buka Profil</T>
+                  </Press>
+                </>
+              ) : (
+                <>
+                  {!fam.isDemo ? <T style={styles.body}>Cari dengan username yang persis sama.</T> : null}
+                  <View style={styles.inputRow}>
+                    <T style={styles.at}>@</T>
+                    <TextInput testID="family-search" value={searchDraft} onChangeText={(v) => setSearchDraft(v.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24))} autoCapitalize="none" autoCorrect={false} returnKeyType="search" onSubmitEditing={submitSearch} placeholder="username" placeholderTextColor="#a9b4bf" style={styles.input} />
+                    <Press testID="family-search-submit" onPress={submitSearch} style={styles.pill}><T w="medium" style={styles.pillText}>Cari</T></Press>
                   </View>
-                ))}
-              </View>
-            ) : null}
+                  {submitted ? (
+                    !fam.isDemo && search.isFetching ? <T style={styles.small}>Mencari...</T>
+                    : !fam.isDemo && search.isError ? <T style={[styles.small, { color: palette.danger }]}>{apiMessage(search.error, 'Pencarian gagal. Coba lagi.')}</T>
+                    : found ? (
+                      <View style={styles.reqRow}>
+                        <T style={{ flex: 1, fontSize: 15, color: palette.ink }}>@{found}</T>
+                        {found === d.username ? <T style={styles.small}>Ini akunmu</T>
+                        : existing ? <T style={styles.small}>{existing.status === 'accepted' ? 'Sudah terhubung' : 'Permintaan tertunda'}</T>
+                        : <Press testID="family-request" disabled={fam.busy} onPress={() => setConsentIntent({ kind: 'request', username: found })} style={styles.pill}><T w="medium" style={styles.pillText}>Kirim permintaan</T></Press>}
+                      </View>
+                    ) : <T style={styles.small}>Username @{submitted} tidak ditemukan.</T>
+                  ) : null}
+                </>
+              )}
+              {outgoing.map((c) => (
+                <View key={c.id} style={styles.reqRow}>
+                  <T style={{ flex: 1, fontSize: 14, color: palette.gray }}>@{c.username} · menunggu jawaban</T>
+                  <Press testID={`family-cancel-${c.username}`} onPress={() => setConfirm({ kind: 'cancel', c })} style={[styles.pill, styles.ghost]}><T w="medium" style={[styles.pillText, { color: palette.slate }]}>Batalkan</T></Press>
+                </View>
+              ))}
+            </View>
+
+            <View style={styles.card} testID="family-requests-section">
+              <T w="medium" style={styles.h2}>Permintaan Keluarga</T>
+              {incoming.length ? incoming.map((c) => (
+                <View key={c.id} style={styles.reqRow}>
+                  <T style={{ flex: 1, fontSize: 15, color: palette.ink }}>@{c.username}</T>
+                  <Press testID={`family-accept-${c.username}`} disabled={fam.busy} onPress={() => setConsentIntent({ kind: 'accept', c })} style={styles.pill}><T w="medium" style={styles.pillText}>Terima</T></Press>
+                  <Press testID={`family-reject-${c.username}`} disabled={fam.busy} onPress={() => setConfirm({ kind: 'reject', c })} style={[styles.pill, styles.ghost]}><T w="medium" style={[styles.pillText, { color: palette.slate }]}>Tolak</T></Press>
+                </View>
+              )) : <T style={styles.body}>Belum ada permintaan keluarga.</T>}
+            </View>
 
             <T w="medium" style={[styles.h2, { marginTop: 22 }]}>Terhubung ({accepted.length})</T>
             {accepted.length === 0 ? (
@@ -218,33 +245,6 @@ export default function Keluarga() {
               </View>
             ))}
 
-            <View style={styles.card}>
-              <T w="medium" style={styles.h2}>Tambah koneksi</T>
-              {!fam.isDemo ? <T style={styles.body}>Cari dengan username yang persis sama.</T> : null}
-              <View style={styles.inputRow}>
-                <T style={styles.at}>@</T>
-                <TextInput testID="family-search" value={searchDraft} onChangeText={(v) => setSearchDraft(v.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24))} autoCapitalize="none" autoCorrect={false} returnKeyType="search" onSubmitEditing={submitSearch} placeholder="username" placeholderTextColor="#a9b4bf" style={styles.input} />
-                <Press testID="family-search-submit" onPress={submitSearch} style={styles.pill}><T w="medium" style={styles.pillText}>Cari</T></Press>
-              </View>
-              {submitted ? (
-                !fam.isDemo && search.isFetching ? <T style={styles.small}>Mencari...</T>
-                : !fam.isDemo && search.isError ? <T style={[styles.small, { color: palette.danger }]}>{apiMessage(search.error, 'Pencarian gagal. Coba lagi.')}</T>
-                : found ? (
-                  <View style={styles.reqRow}>
-                    <T style={{ flex: 1, fontSize: 15, color: palette.ink }}>@{found}</T>
-                    {found === d.username ? <T style={styles.small}>Ini akunmu</T>
-                    : existing ? <T style={styles.small}>{existing.status === 'accepted' ? 'Sudah terhubung' : 'Permintaan tertunda'}</T>
-                    : <Press testID="family-request" disabled={fam.busy} onPress={() => setConsentIntent({ kind: 'request', username: found })} style={styles.pill}><T w="medium" style={styles.pillText}>Kirim permintaan</T></Press>}
-                  </View>
-                ) : <T style={styles.small}>Username @{submitted} tidak ditemukan.</T>
-              ) : null}
-              {outgoing.map((c) => (
-                <View key={c.id} style={styles.reqRow}>
-                  <T style={{ flex: 1, fontSize: 14, color: palette.gray }}>@{c.username} · menunggu jawaban</T>
-                  <Press testID={`family-cancel-${c.username}`} onPress={() => setConfirm({ kind: 'cancel', c })} style={[styles.pill, styles.ghost]}><T w="medium" style={[styles.pillText, { color: palette.slate }]}>Batalkan</T></Press>
-                </View>
-              ))}
-            </View>
           </>
         )}
       </KeyboardAwareScrollViewCompat>

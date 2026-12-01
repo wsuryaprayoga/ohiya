@@ -303,6 +303,36 @@ test('demo family reducer: self, duplicate, cross request, reminder throttle', (
   assert.ok(family.demoFamilyReduce({ ...st, dashboard: disconnected }, { action: 'remind', connectionId: 'demo-c1' }, 1000).error);
 });
 
+test('demo family username can be updated from Profile and is normalized', () => {
+  const state = family.createDemoFamily(date(2026, 3, 20));
+  const result = family.demoFamilyReduce(state, { action: 'set_profile', username: ' My_New_Name ' });
+  assert.equal(result.error, undefined);
+  assert.equal(result.state.dashboard.username, 'my_new_name');
+  assert.equal(family.demoFamilyReduce(result.state, { action: 'set_profile', username: 'ab' }).state.dashboard.username, 'my_new_name');
+});
+
+test('incoming family requests require consent to accept and can be rejected', () => {
+  const state = family.createDemoFamily(date(2026, 3, 20));
+  const incoming = {
+    ...state,
+    dashboard: {
+      ...state.dashboard,
+      connections: [...state.dashboard.connections, {
+        id: 'incoming-test', username: 'budi_ayah', direction: 'incoming', status: 'pending',
+        mySharingConsent: false, peerSharingConsent: true, sharingEnabled: false, sharingLastDrinkTime: false,
+        pushEnabled: false, days: [], syncedAt: null,
+      }],
+    },
+  };
+  assert.ok(family.demoFamilyReduce(incoming, { action: 'accept', connectionId: 'incoming-test' }).error);
+  const accepted = family.demoFamilyReduce(incoming, { action: 'accept', connectionId: 'incoming-test', consentAcknowledged: true });
+  const connection = accepted.state.dashboard.connections.find((c) => c.id === 'incoming-test');
+  assert.equal(connection.status, 'accepted');
+  assert.equal(connection.sharingEnabled, true);
+  const rejected = family.demoFamilyReduce(incoming, { action: 'reject', connectionId: 'incoming-test' });
+  assert.equal(rejected.state.dashboard.connections.some((c) => c.id === 'incoming-test'), false);
+});
+
 test('demo finance reconciles to Rp22.000 and simulates withdrawals idempotently', () => {
   let f = finance.createDemoFinance(date(2026, 3, 20));
   assert.equal(f.totalIdr, 22000);

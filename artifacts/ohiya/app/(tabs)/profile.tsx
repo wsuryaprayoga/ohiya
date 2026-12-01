@@ -15,9 +15,11 @@ import {
 import { ANALYTICS_NOTICE_VERSION } from '@workspace/api-zod';
 import { fonts, palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
+import { useFamily } from '@/context/FamilyContext';
 import {
   bestStreak, daysTargetMet, fmtLiters, pad, Settings, suggestedTarget, TARGET_MAX, TARGET_MIN, TARGET_STEP,
 } from '@/lib/hydration';
+import { isValidUsername, normalizeUsername } from '@/lib/family';
 import {
   Dialog, GhostButton, Icon, ICONS, LoadingScreen, Press, PrimaryButton, Sheet, StorageBanner, T, Toast, useHaptic, useToast,
 } from '@/components/ui';
@@ -25,7 +27,7 @@ import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefre
 import { BodyProfileSheet, bodySummary } from '@/components/BodyProfileSheet';
 
 type Info = { title: string; message: string } | null;
-type SheetKind = null | 'name' | 'body' | 'reminder';
+type SheetKind = null | 'name' | 'body' | 'reminder' | 'family-username';
 
 function Row({ label, sub, value, onPress, right, icon, testID }: { label: string; sub?: string; value?: string; onPress?: () => void; right?: React.ReactNode; icon?: React.ReactNode; testID?: string }) {
   const inner = (
@@ -86,6 +88,7 @@ export default function Profile() {
   const router = useRouter();
   const { signOut, userId, user, isDemo } = useAppIdentity();
   const { status, entries, settings, updateSettings, clearEntries, refresh: refreshHydration } = useHydration();
+  const family = useFamily();
   const queryClient = useQueryClient();
   const tap = useHaptic();
   const toast = useToast();
@@ -93,6 +96,7 @@ export default function Profile() {
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [confirm, setConfirm] = useState<null | 'clear' | 'logout'>(null);
   const [nameDraft, setNameDraft] = useState('');
+  const [familyUsernameDraft, setFamilyUsernameDraft] = useState('');
   const [reminderDraft, setReminderDraft] = useState<Settings['reminder']>(settings.reminder);
   const [adultConfirmed, setAdultConfirmed] = useState(false);
   const consentQueryKey = [...getGetAnalyticsConsentQueryKey(), userId ?? 'signed-out'];
@@ -317,6 +321,19 @@ export default function Profile() {
           />
         </View>
 
+        <T w="medium" style={styles.h2}>Keluarga</T>
+        <View style={styles.card}>
+          <Row
+            testID="family-username-edit"
+            label="Username keluarga"
+            sub={family.dashboard?.username ? `@${family.dashboard.username}` : 'Belum diatur'}
+            onPress={() => {
+              setFamilyUsernameDraft(family.dashboard?.username ?? '');
+              setSheet('family-username');
+            }}
+          />
+        </View>
+
         <T w="medium" style={styles.h2}>Privasi & data</T>
         <View style={[styles.card, { marginTop: 12 }]}>
           <Row
@@ -397,6 +414,42 @@ export default function Profile() {
           label="Simpan"
           disabled={!trimmedName}
           onPress={async () => { if (await save({ displayName: trimmedName }, 'Nama diperbarui')) setSheet(null); }}
+          style={{ marginTop: 16 }}
+        />
+      </Sheet>
+
+      <Sheet visible={sheet === 'family-username'} onClose={() => setSheet(null)} title="Username keluarga" keyboardAware>
+        <T style={styles.hint}>Gunakan username ini agar keluarga dapat menemukanmu. Username terlihat saat ada permintaan atau koneksi keluarga.</T>
+        <View style={[styles.input, { flexDirection: 'row', alignItems: 'center', marginTop: 14 }]}>
+          <T style={{ color: palette.slate, fontSize: 16 }}>@</T>
+          <TextInput
+            testID="family-username-input"
+            value={familyUsernameDraft}
+            onChangeText={(value) => setFamilyUsernameDraft(value.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24))}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoFocus
+            returnKeyType="done"
+            placeholder="username"
+            placeholderTextColor="#b5b5b5"
+            style={{ flex: 1, paddingHorizontal: 8, fontFamily: fonts.regular, fontSize: 16, color: palette.navy }}
+          />
+        </View>
+        <T style={styles.hint}>3–24 karakter: huruf kecil, angka, atau garis bawah.</T>
+        <PrimaryButton
+          testID="family-username-save"
+          label={family.busy ? 'Menyimpan...' : 'Simpan username'}
+          disabled={!isValidUsername(normalizeUsername(familyUsernameDraft)) || family.busy}
+          onPress={async () => {
+            const username = normalizeUsername(familyUsernameDraft);
+            const error = await family.act({ action: 'set_profile', username });
+            if (error) {
+              toast.show(error, 'err');
+              return;
+            }
+            toast.show('Username keluarga tersimpan', 'ok');
+            setSheet(null);
+          }}
           style={{ marginTop: 16 }}
         />
       </Sheet>
