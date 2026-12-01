@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -8,7 +9,7 @@ import { palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
 import { useAppIdentity } from '@/context/AppIdentityContext';
 import {
-  addDays, currentStreak, DRINKS, DrinkType, drinkLabel, fmtLongDate, fmtTime, nextReminder, startOfDay, totalBetween,
+  addDays, currentStreak, dateKey, DRINKS, DrinkType, drinkLabel, fmtLongDate, fmtTime, nextReminder, startOfDay, totalBetween,
 } from '@/lib/hydration';
 import { HydrationCircle } from '@/components/HydrationCircle';
 import { LogSheet } from '@/components/LogSheet';
@@ -18,6 +19,8 @@ import { useReminderInbox } from '@/context/ReminderInboxContext';
 import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
 import { DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, PrimaryButton, StorageBanner, T, Toast, useToast } from '@/components/ui';
 import { useFamily } from '@/context/FamilyContext';
+import { GoalCelebration } from '@/components/GoalCelebration';
+import { crossedGoalTarget } from '@/lib/goal-celebration';
 
 function relLabel(t: number) {
   const d = startOfDay(t);
@@ -38,10 +41,16 @@ function untilLabel(t: number) {
 export default function Home() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user } = useAppIdentity();
+  const { user, userId } = useAppIdentity();
   const { dashboard: familyDashboard, refetch: refreshFamily } = useFamily();
   const { status, entries, settings, updateSettings, todayTarget, targetFor, refresh: refreshHydration } = useHydration();
   const [sheet, setSheet] = useState<{ open: boolean; type: DrinkType }>({ open: false, type: 'water' });
+  const [goalCelebrationVisible, setGoalCelebrationVisible] = useState(false);
+  const previousGoal = useRef<{ owner: string; day: string; consumed: number; target: number } | null>(null);
+  const celebrationStarted = useRef<string | null>(null);
+  const celebrationOwner = useRef(userId);
+  celebrationOwner.current = userId;
+  const closeGoalCelebration = useCallback(() => setGoalCelebrationVisible(false), []);
   const toast = useToast();
 
   const today = startOfDay(Date.now());
@@ -53,6 +62,25 @@ export default function Home() {
   const unreadNudges = (familyDashboard?.reminders.filter((item) => !item.read && new Date(item.createdAt).getTime() <= Date.now()).length ?? 0) + inbox.messages.filter((item) => !item.read && item.timestamp <= Date.now()).length;
   const name = settings.displayName || user?.firstName || 'Teman';
   const remaining = Math.max(0, todayTarget - consumed);
+  const celebrationDay = dateKey(Date.now());
+  useEffect(() => {
+    if (status !== 'ready' || !userId) return;
+    const current = { owner: userId, day: celebrationDay, consumed, target: todayTarget };
+    const previous = previousGoal.current;
+    previousGoal.current = current;
+    if (!crossedGoalTarget(previous, current)) return;
+    const token = `${userId}:${celebrationDay}`;
+    if (celebrationStarted.current === token) return;
+    celebrationStarted.current = token;
+    const storageKey = `ohiya:v1:goal-celebration:${userId}`;
+    void AsyncStorage.getItem(storageKey).then(async (shownDay) => {
+      if (shownDay === celebrationDay || celebrationOwner.current !== userId || dateKey(Date.now()) !== celebrationDay) return;
+      await AsyncStorage.setItem(storageKey, celebrationDay);
+      if (celebrationOwner.current === userId && dateKey(Date.now()) === celebrationDay) setGoalCelebrationVisible(true);
+    }).catch(() => {
+      if (celebrationOwner.current === userId && dateKey(Date.now()) === celebrationDay) setGoalCelebrationVisible(true);
+    });
+  }, [celebrationDay, consumed, status, todayTarget, userId]);
 
   const topPad = Math.max(insets.top, Platform.OS === 'web' ? 67 : 0) + 12;
   const refreshPage = useCallback(async () => {
@@ -159,6 +187,7 @@ export default function Home() {
         onSaved={(ok, msg) => toast.show(msg, ok ? 'ok' : 'err')}
       />
       <Toast msg={toast.msg} bottom={24} />
+      <GoalCelebration visible={goalCelebrationVisible} onClose={closeGoalCelebration} />
     </View>
   );
 }

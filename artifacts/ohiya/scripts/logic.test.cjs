@@ -7,7 +7,7 @@ const path = require('node:path');
 const ts = require('typescript');
 
 const output = fs.mkdtempSync(path.join(os.tmpdir(), 'ohiya-logic-'));
-for (const name of ['hydration', 'body-profile', 'periods', 'weather', 'history-chart', 'insights', 'activity', 'family', 'finance', 'reminder-inbox', 'display-summaries']) {
+for (const name of ['hydration', 'body-profile', 'periods', 'weather', 'history-chart', 'insights', 'activity', 'family', 'finance', 'reminder-inbox', 'display-summaries', 'goal-celebration']) {
   const input = fs.readFileSync(path.join(__dirname, '..', 'lib', `${name}.ts`), 'utf8');
   const compiled = ts.transpileModule(input, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   fs.writeFileSync(path.join(output, `${name}.js`), compiled.outputText);
@@ -23,6 +23,17 @@ const family = require(path.join(output, 'family.js'));
 const finance = require(path.join(output, 'finance.js'));
 const inbox = require(path.join(output, 'reminder-inbox.js'));
 const display = require(path.join(output, 'display-summaries.js'));
+const celebration = require(path.join(output, 'goal-celebration.js'));
+test('goal celebration triggers only when intake crosses the unchanged daily target', () => {
+  const previous = { owner: 'user-a', day: '2026-12-01', consumed: 2200, target: 2250 };
+  assert.equal(celebration.crossedGoalTarget(previous, { ...previous, consumed: 2250 }), true);
+  assert.equal(celebration.crossedGoalTarget(previous, { ...previous, consumed: 2400 }), true);
+  assert.equal(celebration.crossedGoalTarget({ ...previous, consumed: 2250 }, { ...previous, consumed: 2500 }), false);
+  assert.equal(celebration.crossedGoalTarget(previous, { ...previous, target: 2000 }), false);
+  assert.equal(celebration.crossedGoalTarget(previous, { ...previous, day: '2026-12-02' }), false);
+  assert.equal(celebration.crossedGoalTarget(previous, { ...previous, owner: 'user-b' }), false);
+  assert.equal(celebration.crossedGoalTarget(null, { ...previous, consumed: 2500 }), false);
+});
 test('Duta totals use only the selected 3, 6 or 12 chart months, including empty data', () => {
   const chart = Array.from({ length: 12 }, (_, i) => ({ recruits: i + 1, network: i * 2 }));
   assert.deepEqual(display.growthTotals(chart.slice(-3)), { recruits: 33, network: 60 });

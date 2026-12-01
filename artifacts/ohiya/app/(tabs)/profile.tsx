@@ -27,7 +27,7 @@ import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefre
 import { BodyProfileSheet, bodySummary } from '@/components/BodyProfileSheet';
 
 type Info = { title: string; message: string } | null;
-type SheetKind = null | 'name' | 'body' | 'reminder' | 'family-username';
+type SheetKind = null | 'body' | 'reminder' | 'family-username';
 
 function Row({ label, sub, value, onPress, right, icon, testID }: { label: string; sub?: string; value?: string; onPress?: () => void; right?: React.ReactNode; icon?: React.ReactNode; testID?: string }) {
   const inner = (
@@ -95,7 +95,6 @@ export default function Profile() {
   const [info, setInfo] = useState<Info>(null);
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [confirm, setConfirm] = useState<null | 'clear' | 'logout'>(null);
-  const [nameDraft, setNameDraft] = useState('');
   const [familyUsernameDraft, setFamilyUsernameDraft] = useState('');
   const [reminderDraft, setReminderDraft] = useState<Settings['reminder']>(settings.reminder);
   const [adultConfirmed, setAdultConfirmed] = useState(false);
@@ -173,7 +172,6 @@ export default function Profile() {
     });
   };
   const suggestion = settings.age != null && settings.age < 18 ? null : suggestedTarget(settings.weightKg, settings.activity);
-  const trimmedName = nameDraft.trim();
 
   const badges = [
     { title: 'Teguk pertama', got: totalMl >= 1000, sub: totalMl >= 1000 ? '1 liter tercatat' : `${fmtLiters(totalMl)} / 1 liter`, icon: <Icon src={ICONS.dropWhiteBig} w={26} h={34} /> },
@@ -193,8 +191,18 @@ export default function Profile() {
         <T style={{ fontSize: 18, color: palette.gray }}>Profile</T>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <T w="medium" style={{ flex: 1, fontSize: 32, color: palette.blue }} numberOfLines={1}>{name}</T>
-          <Press testID="edit-profile" onPress={() => { setNameDraft(settings.displayName || user?.firstName || ''); setSheet('name'); }} style={styles.chip}>
-            <T w="medium" style={{ fontSize: 12, color: palette.blue }}>Edit profil</T>
+          <Press
+            testID="profile-family-username"
+            accessibilityLabel={family.dashboard?.username ? `Ubah username keluarga @${family.dashboard.username}` : 'Atur username keluarga'}
+            onPress={() => {
+              setFamilyUsernameDraft(family.dashboard?.username ?? '');
+              setSheet('family-username');
+            }}
+            style={styles.chip}
+          >
+            <T w="medium" numberOfLines={1} style={{ maxWidth: 185, fontSize: 12, color: palette.blue }}>
+              @{family.dashboard?.username ?? 'username'}
+            </T>
           </Press>
         </View>
         <T style={{ fontSize: 13, color: palette.gray }}>Kebiasaan kecil, tubuh lebih sehat.</T>
@@ -321,19 +329,6 @@ export default function Profile() {
           />
         </View>
 
-        <T w="medium" style={styles.h2}>Keluarga</T>
-        <View style={styles.card}>
-          <Row
-            testID="family-username-edit"
-            label="Username keluarga"
-            sub={family.dashboard?.username ? `@${family.dashboard.username}` : 'Belum diatur'}
-            onPress={() => {
-              setFamilyUsernameDraft(family.dashboard?.username ?? '');
-              setSheet('family-username');
-            }}
-          />
-        </View>
-
         <T w="medium" style={styles.h2}>Privasi & data</T>
         <View style={[styles.card, { marginTop: 12 }]}>
           <Row
@@ -405,18 +400,6 @@ export default function Profile() {
         <T style={{ textAlign: 'center', fontSize: 12, color: palette.gray, marginTop: 18 }}>Dibuat untuk kebiasaan baikmu.</T>
         <T style={{ textAlign: 'center', fontSize: 12, color: palette.gray }}>V 1.0.0</T>
       </ScrollView>
-
-      <Sheet visible={sheet === 'name'} onClose={() => setSheet(null)} title="Edit profil">
-        <T style={styles.fieldLabel}>Nama panggilan</T>
-        <TextInput testID="name-input" value={nameDraft} onChangeText={(v) => setNameDraft(v.slice(0, 24))} placeholder="Nama kamu" placeholderTextColor="#b5b5b5" style={styles.input} autoFocus />
-        <T style={styles.hint}>Disimpan di perangkat ini saja. {nameDraft.length}/24</T>
-        <PrimaryButton
-          label="Simpan"
-          disabled={!trimmedName}
-          onPress={async () => { if (await save({ displayName: trimmedName }, 'Nama diperbarui')) setSheet(null); }}
-          style={{ marginTop: 16 }}
-        />
-      </Sheet>
 
       <Sheet visible={sheet === 'family-username'} onClose={() => setSheet(null)} title="Username keluarga" keyboardAware>
         <T style={styles.hint}>Gunakan username ini agar keluarga dapat menemukanmu. Username terlihat saat ada permintaan atau koneksi keluarga.</T>
