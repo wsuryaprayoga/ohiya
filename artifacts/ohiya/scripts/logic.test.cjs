@@ -270,6 +270,20 @@ test('android foreground step sessions never overcount and reset per day', () =>
   assert.equal(activity.sanitizeStepState({ date: '2026-03-10', steps: 500 }, '2026-03-11').steps, 0);
   assert.equal(activity.sanitizeStepState({ date: '2026-03-11', steps: -4 }, '2026-03-11').steps, 0);
 });
+test('Android background snapshots preserve the larger same-day count and roll over cleanly', () => {
+  const current = { date: '2026-03-10', steps: 1250, lastSeen: null };
+  assert.deepEqual(activity.mergeBackgroundStepCount(current, '2026-03-10', '2026-03-10', 1300), {
+    date: '2026-03-10', steps: 1300, lastSeen: null,
+  });
+  assert.deepEqual(activity.mergeBackgroundStepCount(current, '2026-03-10', '2026-03-10', 1100), current);
+  assert.deepEqual(activity.mergeBackgroundStepCount(current, '2026-03-11', '2026-03-10', 1800), {
+    date: '2026-03-11', steps: 0, lastSeen: null,
+  });
+  assert.deepEqual(activity.mergeBackgroundStepCount(current, '2026-03-11', '2026-03-11', 125), {
+    date: '2026-03-11', steps: 125, lastSeen: null,
+  });
+  assert.equal(activity.mergeBackgroundStepCount(current, '2026-03-10', '2026-03-10', NaN).steps, 1250);
+});
 
 test('family snapshot: 14 local days, zero days included, aggregates only', () => {
   const now = date(2026, 3, 20);

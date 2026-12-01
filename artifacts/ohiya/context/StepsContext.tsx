@@ -1,10 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Notifications from 'expo-notifications';
 import { Pedometer } from 'expo-sensors';
 import { useAppIdentity } from '@/context/AppIdentityContext';
 import { dateKey, startOfDay } from '@/lib/hydration';
-import { applyWatchReading, rollDay, sanitizeStepState, startSession, StepState } from '@/lib/activity';
+import { applyWatchReading, mergeBackgroundStepCount, rollDay, sanitizeStepState, startSession, StepState } from '@/lib/activity';
+import { getBackgroundStepsState, startBackgroundSteps, stopBackgroundSteps } from '@/modules/steps-background';
 
 export type StepStatus = 'checking' | 'unsupported' | 'undetermined' | 'denied' | 'blocked' | 'active' | 'error';
 
@@ -12,9 +14,15 @@ interface StepsCtx {
   status: StepStatus;
   steps: number | null;
   day: string;
-  /** Android only counts while Ohiya is open; iOS reads today's total from the motion sensor. */
+  /** True when Android background tracking is not enabled. */
   foregroundOnly: boolean;
+  backgroundEnabled: boolean;
+  backgroundBusy: boolean;
+  backgroundError: string | null;
+  notificationPermissionBlocked: boolean;
   enable: () => Promise<void>;
+  enableBackground: () => Promise<boolean>;
+  disableBackground: () => Promise<boolean>;
   retry: () => void;
   openSettings: () => void;
 }
@@ -29,6 +37,11 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [nonce, setNonce] = useState(0);
   const [active, setActive] = useState(AppState.currentState === 'active');
+  const [backgroundEnabled, setBackgroundEnabled] = useState(false);
+  const [backgroundBusy, setBackgroundBusy] = useState(false);
+  const [backgroundError, setBackgroundError] = useState<string | null>(null);
+  const [notificationPermissionBlocked, setNotificationPermissionBlocked] = useState(false);
+  const [backgroundReady, setBackgroundReady] = useState(Platform.OS !== 'android');
   const stateRef = useRef(state);
   stateRef.current = state;
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -57,6 +70,10 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
   // Load the persisted count for this account (Android foreground total so far today).
   useEffect(() => {
     setLoaded(false);
+    setBackgroundEnabled(false);
+    setBackgroundError(null);
+    setNotificationPermissionBlocked(false);
+    setBackgroundReady(Platform.OS !== 'android');
     const today = dateKey(Date.now());
     const fresh = { date: today, steps: 0, lastSeen: null };
     stateRef.current = fresh;
@@ -96,9 +113,116 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
     return () => { cancelled = true; };
   }, [userId, nonce, active]);
 
-  // Live counting only while granted, loaded and in the foreground.
+  // Restore a previously enabled Android service only after identity, sensor permission,
+  // and notification permission are confirmed in the foreground.
   useEffect(() => {
-    if (status !== 'active' || !loaded || !active || !userId) return;
+    if (Platform.OS !== 'android') {
+      setBackgroundReady(true);
+      return;
+    }
+    if (!userId) {
+      setBackgroundEnabled(false);
+      setBackgroundReady(true);
+      return;
+    }
+    if (!loaded || status === 'checking') {
+      setBackgroundReady(false);
+      return;
+    }
+    if (status !== 'active') {
+      if (status === 'blocked' || status === 'denied' || status === 'unsupported') {
+        try {
+          if (getBackgroundStepsState(userId)?.enabled) {
+            void stopBackgroundSteps(userId, dateKey(Date.now()), stateRef.current.steps).catch(() => {});
+          }
+        } catch {
+          // Expo Go does not include the app's custom Android service.
+        }
+      }
+      setBackgroundEnabled(false);
+      setBackgroundReady(true);
+      return;
+    }
+    if (!active) return;
+
+    let cancelled = false;
+    setBackgroundReady(false);
+    void (async () => {
+      try {
+        const stored = getBackgroundStepsState(userId);
+        if (!stored?.enabled) {
+          const notificationPermission = await Notifications.getPermissionsAsync();
+          if (!cancelled) {
+            setBackgroundEnabled(false);
+            setNotificationPermissionBlocked(!notificationPermission.granted && !notificationPermission.canAskAgain);
+            if (notificationPermission.granted) setBackgroundError(null);
+          }
+          return;
+        }
+        const notificationPermission = await Notifications.getPermissionsAsync();
+        if (!notificationPermission.granted) {
+          await stopBackgroundSteps(userId, dateKey(Date.now()), stateRef.current.steps);
+          if (!cancelled) {
+            setBackgroundEnabled(false);
+            setNotificationPermissionBlocked(!notificationPermission.canAskAgain);
+            setBackgroundError('Izinkan notifikasi Ohiya di Pengaturan untuk melanjutkan hitung langkah di background.');
+          }
+          return;
+        }
+        if (!stored.running) {
+          await startBackgroundSteps(
+            userId,
+            stateRef.current.date === dateKey(Date.now()) ? stateRef.current.steps : 0,
+          );
+        }
+        const latest = getBackgroundStepsState(userId);
+        if (cancelled) return;
+        setBackgroundEnabled(latest?.enabled ?? true);
+        setBackgroundError(null);
+        setNotificationPermissionBlocked(false);
+        if (latest && latest.day === dateKey(Date.now())) {
+          update((current) => mergeBackgroundStepCount(current, dateKey(Date.now()), latest.day, latest.steps));
+        }
+      } catch {
+        if (!cancelled) {
+          setBackgroundEnabled(false);
+          setBackgroundError('Layanan langkah belum dapat dijalankan. Coba aktifkan lagi.');
+        }
+      } finally {
+        if (!cancelled) setBackgroundReady(true);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [active, loaded, status, userId, update]);
+
+  // Account changes stop the previous user's service; step data remains local per account.
+  const previousUserId = useRef(userId);
+  useEffect(() => {
+    const previous = previousUserId.current;
+    if (Platform.OS === 'android' && previous && previous !== userId) {
+      void stopBackgroundSteps(previous, dateKey(Date.now()), 0).catch(() => {});
+    }
+    previousUserId.current = userId;
+  }, [userId]);
+
+  // Android uses the foreground service when enabled and the JS sensor otherwise.
+  useEffect(() => {
+    if (status !== 'active' || !loaded || !active || !userId || !backgroundReady) return;
+    if (Platform.OS === 'android' && backgroundEnabled) {
+      const syncFromService = () => {
+        const latest = getBackgroundStepsState(userId);
+        if (!latest || latest.day !== dateKey(Date.now())) return;
+        const today = dateKey(Date.now());
+        const current = stateRef.current;
+        const merged = mergeBackgroundStepCount(current, today, latest.day, latest.steps);
+        if (current.steps !== merged.steps || current.date !== merged.date || current.lastSeen !== merged.lastSeen) {
+          update(() => merged);
+        }
+      };
+      syncFromService();
+      const poll = setInterval(syncFromService, 5000);
+      return () => clearInterval(poll);
+    }
     let cancelled = false;
     const today = () => dateKey(Date.now());
     const queryIOS = async () => {
@@ -128,7 +252,7 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
       sub.remove();
       clearInterval(tick);
     };
-  }, [status, loaded, active, userId, isIOS, update]);
+  }, [status, loaded, active, userId, isIOS, update, backgroundReady, backgroundEnabled]);
 
   useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current); }, []);
 
@@ -141,18 +265,103 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const enableBackground = useCallback(async () => {
+    if (Platform.OS !== 'android' || !userId) {
+      setBackgroundError('Penghitungan background tersedia untuk akun Android yang sudah masuk.');
+      return false;
+    }
+    setBackgroundBusy(true);
+    setBackgroundError(null);
+    setBackgroundReady(false);
+    try {
+      const available = await Pedometer.isAvailableAsync();
+      if (!available) {
+        setStatus('unsupported');
+        setBackgroundError('Sensor langkah tidak tersedia di perangkat ini.');
+        return false;
+      }
+      let sensorPermission = await Pedometer.getPermissionsAsync();
+      if (!sensorPermission.granted && sensorPermission.canAskAgain) {
+        sensorPermission = await Pedometer.requestPermissionsAsync();
+      }
+      if (!sensorPermission.granted) {
+        setStatus(sensorPermission.canAskAgain ? 'denied' : 'blocked');
+        setBackgroundError('Izinkan akses aktivitas agar Ohiya dapat menghitung langkah.');
+        return false;
+      }
+      let notificationPermission = await Notifications.getPermissionsAsync();
+      if (!notificationPermission.granted && notificationPermission.canAskAgain) {
+        notificationPermission = await Notifications.requestPermissionsAsync();
+      }
+      if (!notificationPermission.granted) {
+        setNotificationPermissionBlocked(!notificationPermission.canAskAgain);
+        setBackgroundError('Izinkan notifikasi Ohiya agar layanan hitung langkah dapat berjalan.');
+        return false;
+      }
+
+      const today = dateKey(Date.now());
+      const initialSteps = stateRef.current.date === today ? stateRef.current.steps : 0;
+      await startBackgroundSteps(userId, initialSteps);
+      setStatus('active');
+      setBackgroundEnabled(true);
+      setBackgroundError(null);
+      setNotificationPermissionBlocked(false);
+      const latest = getBackgroundStepsState(userId);
+      if (latest?.day === today) {
+        update((current) => mergeBackgroundStepCount(current, today, latest.day, latest.steps));
+      }
+      return true;
+    } catch {
+      setBackgroundEnabled(false);
+      setBackgroundError('Layanan langkah belum dapat dijalankan. Periksa izin dan coba lagi.');
+      return false;
+    } finally {
+      setBackgroundReady(true);
+      setBackgroundBusy(false);
+    }
+  }, [userId, update]);
+
+  const disableBackground = useCallback(async () => {
+    if (Platform.OS !== 'android' || !userId) return false;
+    setBackgroundBusy(true);
+    setBackgroundReady(false);
+    setBackgroundError(null);
+    try {
+      const today = dateKey(Date.now());
+      const currentSteps = stateRef.current.date === today ? stateRef.current.steps : 0;
+      const latest = await stopBackgroundSteps(userId, today, currentSteps);
+      setBackgroundEnabled(false);
+      if (latest?.day === today) {
+        update((current) => mergeBackgroundStepCount(current, today, latest.day, latest.steps));
+      }
+      return true;
+    } catch {
+      setBackgroundError('Layanan langkah belum dapat dimatikan. Coba lagi.');
+      return false;
+    } finally {
+      setBackgroundReady(true);
+      setBackgroundBusy(false);
+    }
+  }, [userId, update]);
+
   const value = useMemo<StepsCtx>(() => {
     const today = dateKey(Date.now());
     return {
       status,
       steps: status === 'active' && loaded ? (state.date === today ? state.steps : 0) : null,
       day: today,
-      foregroundOnly: Platform.OS === 'android',
+      foregroundOnly: Platform.OS === 'android' && !backgroundEnabled,
+      backgroundEnabled,
+      backgroundBusy,
+      backgroundError,
+      notificationPermissionBlocked,
       enable,
+      enableBackground,
+      disableBackground,
       retry: () => setNonce((n) => n + 1),
       openSettings: () => { void Linking.openSettings().catch(() => {}); },
     };
-  }, [status, loaded, state, enable]);
+  }, [status, loaded, state, enable, enableBackground, disableBackground, backgroundEnabled, backgroundBusy, backgroundError, notificationPermissionBlocked]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

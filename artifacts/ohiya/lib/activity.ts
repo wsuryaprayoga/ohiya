@@ -39,6 +39,18 @@ export function sanitizeStepState(raw: unknown, today: string): StepState {
   return { date: today, steps: Math.round(o.steps), lastSeen: null };
 }
 
+/** Merge the Android service's local snapshot without replacing a higher same-day reading. */
+export function mergeBackgroundStepCount(
+  current: StepState,
+  today: string,
+  snapshotDay: string,
+  snapshotSteps: number,
+): StepState {
+  const base = rollDay(current, today);
+  if (snapshotDay !== today || !Number.isFinite(snapshotSteps) || snapshotSteps < 0) return base;
+  return { date: today, steps: Math.max(base.steps, Math.round(snapshotSteps)), lastSeen: null };
+}
+
 /** Conservative: +100 ml per full 2.000 steps, max +500 ml, never above 5.000 ml total. */
 export const STEP_RULE = { perSteps: 2000, mlPerBlock: 100, maxBonusMl: 500 } as const;
 

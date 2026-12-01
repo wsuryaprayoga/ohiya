@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { palette } from '@/constants/colors';
 import { useSteps } from '@/context/StepsContext';
@@ -15,6 +15,8 @@ export function StepsCompact({ onToast }: { onToast: (msg: string, ok: boolean) 
   const steps = st.steps ?? 0;
   const pending = st.steps != null && status === 'ready' ? pendingRecommendation(steps, settings.dailyTargetMl, decision) : 0;
   const [alertOpen, setAlertOpen] = useState(false);
+  const [backgroundPromptOpen, setBackgroundPromptOpen] = useState(false);
+  const [backgroundInfoOpen, setBackgroundInfoOpen] = useState(false);
   const alerted = useRef<string | null>(null);
   useEffect(() => {
     if (!pending) return;
@@ -27,10 +29,18 @@ export function StepsCompact({ onToast }: { onToast: (msg: string, ok: boolean) 
   const short = st.status === 'checking' ? 'Memeriksa...'
     : st.status === 'unsupported' ? 'Langkah tidak tersedia'
     : st.status === 'blocked' ? 'Izin langkah mati'
+    : st.notificationPermissionBlocked ? 'Izin notifikasi mati'
     : st.status === 'error' ? 'Sensor error' : 'Hitung langkah';
-  const onPress = st.status === 'undetermined' || st.status === 'denied' ? () => void st.enable()
+  const activate = () => {
+    if (Platform.OS === 'android') setBackgroundPromptOpen(true);
+    else void st.enable();
+  };
+  const onPress = st.status === 'undetermined' || st.status === 'denied' ? activate
     : st.status === 'blocked' ? st.openSettings
+    : st.notificationPermissionBlocked ? st.openSettings
     : st.status === 'error' ? st.retry
+    : st.status === 'active' && Platform.OS === 'android'
+      ? () => st.backgroundEnabled ? setBackgroundInfoOpen(true) : setBackgroundPromptOpen(true)
     : pending > 0 ? () => setAlertOpen(true) : undefined;
   const base = decision?.status === 'accepted' ? decision.baseMl : settings.dailyTargetMl;
   const decide = async (accepted: boolean) => {
@@ -51,6 +61,37 @@ export function StepsCompact({ onToast }: { onToast: (msg: string, ok: boolean) 
             : short}
         </T>
       </Press>
+      <Dialog
+        visible={backgroundPromptOpen}
+        title="Hitung langkah saat Ohiya ditutup?"
+        message="Dengan izin aktivitas dan notifikasi, Ohiya menghitung langkah saat disapu ke background. Notifikasi permanen akan tampil dan data tetap di perangkat. Paksa berhenti akan menghentikan layanan sampai Ohiya dibuka lagi."
+        confirmLabel={st.backgroundBusy ? 'Mengaktifkan...' : 'Aktifkan'}
+        cancelLabel="Nanti"
+        onConfirm={() => {
+          setBackgroundPromptOpen(false);
+          void st.enableBackground().then((ok) => onToast(
+            ok ? 'Hitung langkah di background aktif' : 'Periksa izin aktivitas dan notifikasi di Profil.',
+            ok,
+          ));
+        }}
+        onCancel={() => setBackgroundPromptOpen(false)}
+      />
+      <Dialog
+        visible={backgroundInfoOpen && st.backgroundEnabled}
+        title="Hitung langkah aktif"
+        message="Langkah dihitung di perangkat saat Ohiya berada di background. Notifikasi permanen tetap tampil. Paksa berhenti menghentikan layanan sampai Ohiya dibuka lagi."
+        confirmLabel="Matikan"
+        cancelLabel="Tutup"
+        destructive
+        onConfirm={() => {
+          setBackgroundInfoOpen(false);
+          void st.disableBackground().then((ok) => onToast(
+            ok ? 'Hitung langkah di background dimatikan' : 'Pengaturan langkah belum dapat diubah',
+            ok,
+          ));
+        }}
+        onCancel={() => setBackgroundInfoOpen(false)}
+      />
       <Dialog
         visible={alertOpen && pending > 0}
         title="Tambahan minum dari langkah"

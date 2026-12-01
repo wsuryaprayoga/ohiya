@@ -16,6 +16,7 @@ import { ANALYTICS_NOTICE_VERSION } from '@workspace/api-zod';
 import { fonts, palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
 import { useFamily } from '@/context/FamilyContext';
+import { useSteps } from '@/context/StepsContext';
 import {
   bestStreak, daysTargetMet, fmtLiters, pad, Settings, suggestedTarget, TARGET_MAX, TARGET_MIN, TARGET_STEP,
 } from '@/lib/hydration';
@@ -89,6 +90,7 @@ export default function Profile() {
   const { signOut, userId, user, isDemo } = useAppIdentity();
   const { status, entries, settings, updateSettings, clearEntries, refresh: refreshHydration } = useHydration();
   const family = useFamily();
+  const stepTracking = useSteps();
   const queryClient = useQueryClient();
   const tap = useHaptic();
   const toast = useToast();
@@ -327,6 +329,37 @@ export default function Profile() {
             label="Getaran umpan balik"
             right={<SettingSwitch value={settings.haptics} onValueChange={(v) => void save({ haptics: v }, v ? 'Getaran aktif' : 'Getaran mati')} />}
           />
+          <Divider />
+          <Row
+            testID="background-steps-toggle"
+            label="Hitung langkah di background"
+            sub={Platform.OS === 'android'
+              ? stepTracking.backgroundError ?? 'Notifikasi permanen tampil. Paksa berhenti menghentikan hitungan sampai Ohiya dibuka lagi.'
+              : Platform.OS === 'ios'
+                ? 'Jumlah langkah diperbarui dari sensor saat Ohiya dibuka.'
+                : 'Penghitungan di background tersedia pada aplikasi Android.'}
+            right={Platform.OS === 'android' ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {stepTracking.status === 'blocked' || stepTracking.notificationPermissionBlocked ? (
+                  <Press testID="background-steps-open-settings" onPress={stepTracking.openSettings}>
+                    <T w="medium" style={{ color: palette.blue, fontSize: 11 }}>Pengaturan</T>
+                  </Press>
+                ) : null}
+                <SettingSwitch
+                  testID="background-steps-switch"
+                  value={stepTracking.backgroundEnabled}
+                  disabled={stepTracking.backgroundBusy}
+                  onValueChange={(enabled) => {
+                    void (enabled ? stepTracking.enableBackground() : stepTracking.disableBackground()).then((ok) => {
+                      toast.show(ok
+                        ? enabled ? 'Hitung langkah di background aktif' : 'Hitung langkah di background dimatikan'
+                        : 'Periksa izin aktivitas dan notifikasi untuk mengubah hitung langkah.', ok ? 'ok' : 'err');
+                    });
+                  }}
+                />
+              </View>
+            ) : null}
+          />
         </View>
 
         <T w="medium" style={styles.h2}>Privasi & data</T>
@@ -415,7 +448,7 @@ export default function Profile() {
             returnKeyType="done"
             placeholder="username"
             placeholderTextColor="#b5b5b5"
-            style={{ flex: 1, paddingHorizontal: 8, fontFamily: fonts.regular, fontSize: 16, color: palette.navy }}
+            style={{ flex: 1, paddingHorizontal: 8, fontFamily: fonts.regular, fontSize: 16, color: palette.navy, outlineStyle: 'solid', outlineWidth: 0, outlineColor: 'transparent' }}
           />
         </View>
         <T style={styles.hint}>3–24 karakter: huruf kecil, angka, atau garis bawah.</T>

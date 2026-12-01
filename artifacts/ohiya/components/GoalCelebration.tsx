@@ -61,10 +61,11 @@ function Confetti() {
 
 export function GoalCelebration({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
-  const scale = useRef(new Animated.Value(0.82)).current;
+  const scale = useRef(new Animated.Value(0.62)).current;
   useEffect(() => {
     if (!visible) return;
-    Animated.spring(scale, { toValue: 1, useNativeDriver: Platform.OS !== 'web', speed: 14, bounciness: 9 }).start();
+    scale.setValue(0.62);
+    Animated.spring(scale, { toValue: 1, useNativeDriver: Platform.OS !== 'web', speed: 12, bounciness: 12 }).start();
     const timer = setTimeout(onClose, 4000);
     return () => clearTimeout(timer);
   }, [onClose, scale, visible]);
