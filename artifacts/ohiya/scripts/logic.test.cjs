@@ -7,7 +7,7 @@ const path = require('node:path');
 const ts = require('typescript');
 
 const output = fs.mkdtempSync(path.join(os.tmpdir(), 'ohiya-logic-'));
-for (const name of ['hydration', 'body-profile', 'periods', 'weather', 'history-chart', 'insights', 'activity', 'family', 'finance', 'reminder-inbox', 'display-summaries', 'goal-celebration']) {
+for (const name of ['hydration', 'body-profile', 'periods', 'weather', 'history-chart', 'insights', 'activity', 'family', 'finance', 'reminder-inbox', 'display-summaries', 'goal-celebration', 'achievements']) {
   const input = fs.readFileSync(path.join(__dirname, '..', 'lib', `${name}.ts`), 'utf8');
   const compiled = ts.transpileModule(input, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   fs.writeFileSync(path.join(output, `${name}.js`), compiled.outputText);
@@ -24,6 +24,39 @@ const finance = require(path.join(output, 'finance.js'));
 const inbox = require(path.join(output, 'reminder-inbox.js'));
 const display = require(path.join(output, 'display-summaries.js'));
 const celebration = require(path.join(output, 'goal-celebration.js'));
+const badges = require(path.join(output, 'achievements.js'));
+test('achievement names and all ten exact thresholds match the supplied badge table', () => {
+  const stats = { totalMl: 999, targetDays: 0, bestStreak: 6, recruits: 0, bestDailySteps: 1999 };
+  const initial = badges.achievements(stats);
+  assert.equal(initial.length, 10);
+  assert.ok(initial.every((b) => !b.earned));
+  assert.deepEqual(initial.map((b) => b.name), ['First Drop', 'Hydro Hero', '7-Day Flow', 'Consistency Master', 'Buddy Drop', 'Hydro Connector', 'Hydro Legend', 'First Steps', 'Active Walker', 'Step Champion']);
+  for (const [field, thresholds, indices] of [
+    ['totalMl', [1000], [0]], ['targetDays', [1], [1]],
+    ['bestStreak', [7, 28], [2, 3]], ['recruits', [1, 10, 30], [4, 5, 6]],
+    ['bestDailySteps', [2000, 5000, 10000], [7, 8, 9]],
+  ]) {
+    thresholds.forEach((threshold, i) => {
+      assert.equal(badges.achievements({ ...stats, [field]: threshold - 1 })[indices[i]].earned, false);
+      assert.equal(badges.achievements({ ...stats, [field]: threshold })[indices[i]].earned, true);
+    });
+  }
+  assert.ok(badges.achievements({ ...stats, recruits: null }).slice(4, 7).every((b) => !b.earned && b.value === null));
+});
+test('daily step record survives midnight and older storage without fabricated history', () => {
+  assert.equal(badges.restoredBestSteps({ date: '2026-01-01', steps: 5000 }), 5000);
+  assert.equal(badges.restoredBestSteps({ steps: 100, bestDailySteps: 10000 }), 10000);
+  assert.equal(badges.restoredBestSteps({ steps: -100, bestDailySteps: Infinity }), 0);
+  assert.equal(badges.restoredBestSteps(null), 0);
+  assert.equal(badges.achievements({ totalMl: 0, targetDays: 0, bestStreak: 0, recruits: 0, bestDailySteps: 10000 })[9].earned, true);
+});
+test('hydration badges respect each day target including accepted step bonuses', () => {
+  const entries = [1, 2, 3].map((day) => ({ id: `${day}`, drinkType: 'water', amountMl: 2500, timestamp: new Date(2026, 10, day, 12).getTime() }));
+  const target = (t) => new Date(t).getDate() === 2 ? 2700 : 2500;
+  assert.equal(hydration.daysTargetMet(entries, target), 2);
+  assert.equal(hydration.bestStreak(entries, target), 1);
+  assert.equal(hydration.bestStreak(entries, 2500), 3);
+});
 test('goal celebration triggers only when intake crosses the unchanged daily target', () => {
   const previous = { owner: 'user-a', day: '2026-12-01', consumed: 2200, target: 2250 };
   assert.equal(celebration.crossedGoalTarget(previous, { ...previous, consumed: 2250 }), true);

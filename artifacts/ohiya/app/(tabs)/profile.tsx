@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,8 +16,10 @@ import { fonts, palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
 import { useFamily } from '@/context/FamilyContext';
 import { useSteps } from '@/context/StepsContext';
+import { useDuta } from '@/context/DutaContext';
+import { AchievementBadges } from '@/components/AchievementBadges';
 import {
-  bestStreak, daysTargetMet, fmtLiters, pad, Settings, suggestedTarget, TARGET_MAX, TARGET_MIN, TARGET_STEP,
+  bestStreak, daysTargetMet, fmtLiters, pad, Settings, suggestedTarget, targetForDay, TARGET_MAX, TARGET_MIN, TARGET_STEP,
 } from '@/lib/hydration';
 import { isValidUsername, normalizeUsername } from '@/lib/family';
 import {
@@ -88,9 +89,10 @@ export default function Profile() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { signOut, userId, user, isDemo } = useAppIdentity();
-  const { status, entries, settings, updateSettings, clearEntries, refresh: refreshHydration } = useHydration();
+  const { status, entries, settings, stepTargets, updateSettings, clearEntries, refresh: refreshHydration } = useHydration();
   const family = useFamily();
   const stepTracking = useSteps();
+  const duta = useDuta();
   const queryClient = useQueryClient();
   const tap = useHaptic();
   const toast = useToast();
@@ -116,15 +118,15 @@ export default function Profile() {
     grantAnalyticsConsent.isPending || revokeAnalyticsConsent.isPending;
   const canEnableAnalytics = settings.age == null ? adultConfirmed : settings.age >= 18;
   const refreshPage = useCallback(async () => {
-    const tasks: Promise<unknown>[] = [refreshHydration()];
+    const tasks: Promise<unknown>[] = [refreshHydration(), duta.refetch()];
     if (!isDemo && userId) tasks.push(analyticsConsent.refetch());
     await Promise.all(tasks);
-  }, [refreshHydration, isDemo, userId, analyticsConsent.refetch]);
+  }, [refreshHydration, duta.refetch, isDemo, userId, analyticsConsent.refetch]);
   const { refreshing, onRefresh } = usePullToRefresh(refreshPage);
 
   const totalMl = useMemo(() => entries.reduce((s, e) => s + e.amountMl, 0), [entries]);
-  const met = useMemo(() => daysTargetMet(entries, settings.dailyTargetMl), [entries, settings.dailyTargetMl]);
-  const best = useMemo(() => bestStreak(entries, settings.dailyTargetMl), [entries, settings.dailyTargetMl]);
+  const met = useMemo(() => daysTargetMet(entries, (t) => targetForDay({ settings, stepTargets }, t)), [entries, settings, stepTargets]);
+  const best = useMemo(() => bestStreak(entries, (t) => targetForDay({ settings, stepTargets }, t)), [entries, settings, stepTargets]);
 
   const topPad = Math.max(insets.top, Platform.OS === 'web' ? 67 : 0) + 12;
   if (status !== 'ready' && status !== 'error') return <View style={[styles.root, { paddingTop: topPad }]}><LoadingScreen /></View>;
@@ -176,12 +178,6 @@ export default function Profile() {
   };
   const suggestion = settings.age != null && settings.age < 18 ? null : suggestedTarget(settings.weightKg, settings.activity);
 
-  const badges = [
-    { title: 'Teguk pertama', got: totalMl >= 1000, sub: totalMl >= 1000 ? '1 liter tercatat' : `${fmtLiters(totalMl)} / 1 liter`, icon: <Icon src={ICONS.dropWhiteBig} w={26} h={34} /> },
-    { title: 'Makin terhidrasi', got: met >= 1, sub: met >= 1 ? 'Target 1 hari' : 'Capai target 1 hari', icon: <Icon src={ICONS.glass} w={26} h={35} /> },
-    { title: '3 minggu', got: best >= 21, sub: best >= 21 ? '21 hari beruntun' : `Belum diraih (${best}/21)`, icon: <Image source={require('@/assets/photos/badge-3w.png')} style={{ width: 64, height: 59, opacity: best >= 21 ? 1 : 0.45 }} /> },
-  ];
-
   return (
     <View style={styles.root}>
       <ScrollView
@@ -226,15 +222,11 @@ export default function Profile() {
         </View>
 
         <T w="medium" style={styles.h2}>Achievement</T>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          {badges.map((b) => (
-            <View key={b.title} style={[styles.badge, !b.got && { backgroundColor: palette.locked }]}>
-              <View style={[styles.badgeCircle, !b.got && { backgroundColor: palette.lockedDeep }]}>{b.icon}</View>
-              <T w="medium" style={{ fontSize: 11, color: b.got ? palette.ink : palette.lockedInk }}>{b.title}</T>
-              <T style={{ fontSize: 10, color: b.got ? palette.gray : palette.lockedInk, textAlign: 'center' }}>{b.sub}</T>
-            </View>
-          ))}
-        </View>
+        <AchievementBadges
+          stats={{ totalMl, targetDays: met, bestStreak: best, recruits: duta.dashboard?.recruits ?? null, bestDailySteps: stepTracking.bestDailySteps }}
+          isDemo={isDemo}
+          onDetails={setInfo}
+        />
 
         <T w="medium" style={styles.h2}>Pengaturan pengingat</T>
         <View style={styles.card}>
@@ -540,8 +532,6 @@ const styles = StyleSheet.create({
   chip: { backgroundColor: palette.mist, borderRadius: 20, padding: 10 },
   total: { marginTop: 20, backgroundColor: palette.blue, borderRadius: 15, padding: 20, flexDirection: 'row', alignItems: 'center' },
   h2: { fontSize: 18, color: palette.ink, marginTop: 24, marginBottom: 12 },
-  badge: { flex: 1, backgroundColor: palette.mist, borderRadius: 15, padding: 10, alignItems: 'center', gap: 6 },
-  badgeCircle: { width: 70, height: 70, borderRadius: 35, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   card: { borderWidth: 1, borderColor: palette.line, borderRadius: 15, overflow: 'hidden' },
   switchShell: { width: 54, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: palette.white, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.lineSoft, shadowColor: palette.navy, shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 },

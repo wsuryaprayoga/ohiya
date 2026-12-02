@@ -186,8 +186,8 @@ export function currentStreak(entries: HydrationEntry[], target: number | ((t: n
   return n;
 }
 
-export function bestStreak(entries: HydrationEntry[], target: number) {
-  const days = [...dailyTotals(entries).entries()].filter(([, v]) => v >= target).map(([k]) => k).sort((a, b) => a - b);
+export function bestStreak(entries: HydrationEntry[], target: number | ((t: number) => number)) {
+  const days = [...dailyTotals(entries).entries()].filter(([day, v]) => v >= (typeof target === 'function' ? target(day) : target)).map(([k]) => k).sort((a, b) => a - b);
   let best = 0;
   let run = 0;
   let prev = 0;
@@ -199,9 +199,9 @@ export function bestStreak(entries: HydrationEntry[], target: number) {
   return best;
 }
 
-export function daysTargetMet(entries: HydrationEntry[], target: number) {
+export function daysTargetMet(entries: HydrationEntry[], target: number | ((t: number) => number)) {
   let n = 0;
-  for (const v of dailyTotals(entries).values()) if (v >= target) n++;
+  for (const [day, v] of dailyTotals(entries)) if (v >= (typeof target === 'function' ? target(day) : target)) n++;
   return n;
 }
 

@@ -7,12 +7,14 @@ import { useAppIdentity } from '@/context/AppIdentityContext';
 import { dateKey, startOfDay } from '@/lib/hydration';
 import { applyWatchReading, mergeBackgroundStepCount, rollDay, sanitizeStepState, startSession, StepState } from '@/lib/activity';
 import { getBackgroundStepsState, startBackgroundSteps, stopBackgroundSteps } from '@/modules/steps-background';
+import { restoredBestSteps } from '@/lib/achievements';
 
 export type StepStatus = 'checking' | 'unsupported' | 'undetermined' | 'denied' | 'blocked' | 'active' | 'error';
 
 interface StepsCtx {
   status: StepStatus;
   steps: number | null;
+  bestDailySteps: number;
   day: string;
   /** True when Android background tracking is not enabled. */
   foregroundOnly: boolean;
@@ -35,6 +37,8 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<StepStatus>('checking');
   const [state, setState] = useState<StepState>(() => ({ date: dateKey(Date.now()), steps: 0, lastSeen: null }));
   const [loaded, setLoaded] = useState(false);
+  const [bestDailySteps, setBestDailySteps] = useState(0);
+  const bestStepsRef = useRef(0);
   const [nonce, setNonce] = useState(0);
   const [active, setActive] = useState(AppState.currentState === 'active');
   const [backgroundEnabled, setBackgroundEnabled] = useState(false);
@@ -51,12 +55,15 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
     if (!userId) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
-      void AsyncStorage.setItem(keyFor(userId), JSON.stringify({ date: next.date, steps: next.steps })).catch(() => {});
+      void AsyncStorage.setItem(keyFor(userId), JSON.stringify({ date: next.date, steps: next.steps, bestDailySteps: bestStepsRef.current })).catch(() => {});
     }, 800);
   }, [userId]);
 
   const update = useCallback((fn: (s: StepState) => StepState) => {
     const next = fn(stateRef.current);
+    const best = Math.max(bestStepsRef.current, stateRef.current.steps, next.steps);
+    bestStepsRef.current = best;
+    setBestDailySteps(best);
     stateRef.current = next;
     setState(next);
     persist(next);
@@ -69,6 +76,9 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
 
   // Load the persisted count for this account (Android foreground total so far today).
   useEffect(() => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    bestStepsRef.current = 0;
+    setBestDailySteps(0);
     setLoaded(false);
     setBackgroundEnabled(false);
     setBackgroundError(null);
@@ -83,7 +93,11 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.getItem(keyFor(userId))
       .then((raw) => {
         if (cancelled) return;
-        const s = sanitizeStepState(raw ? JSON.parse(raw) : null, today);
+        const parsed = raw ? JSON.parse(raw) : null;
+        const s = sanitizeStepState(parsed, today);
+        const best = restoredBestSteps(parsed);
+        bestStepsRef.current = best;
+        setBestDailySteps(best);
         stateRef.current = s;
         setState(s);
       })
@@ -348,6 +362,7 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
     const today = dateKey(Date.now());
     return {
       status,
+      bestDailySteps: loaded ? bestDailySteps : 0,
       steps: status === 'active' && loaded ? (state.date === today ? state.steps : 0) : null,
       day: today,
       foregroundOnly: Platform.OS === 'android' && !backgroundEnabled,
@@ -361,7 +376,7 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
       retry: () => setNonce((n) => n + 1),
       openSettings: () => { void Linking.openSettings().catch(() => {}); },
     };
-  }, [status, loaded, state, enable, enableBackground, disableBackground, backgroundEnabled, backgroundBusy, backgroundError, notificationPermissionBlocked]);
+  }, [status, loaded, state, bestDailySteps, enable, enableBackground, disableBackground, backgroundEnabled, backgroundBusy, backgroundError, notificationPermissionBlocked]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

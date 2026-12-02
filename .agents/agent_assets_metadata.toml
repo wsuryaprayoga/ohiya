@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "obnhs4473XoTQx5RCaon7"
+uri = "file://generated-artifacts/ohiya-badges/koleksi-badge.html"
+type = "html"
+title = "10 Badge Ohiya — PNG terpisah"
+description = "Buka koleksi untuk mengunduh setiap ikon transparan, berwarna atau abu-abu."
+logical_id = "b2cef6bd-a512-43d2-9ed2-b53349856fd6"
+content_hash = "sha256:5242ccba88bbe7d78f9a4cfd3fa190d81765a902044f0c1a4fa8217dd9998d4f"
+size = 8004725
+mtime_ms = 1796187230809
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:1e6cc7ed-9833-4eef-b2e1-c4c008e35565/b2cef6bd-a512-43d2-9ed2-b53349856fd6/0514946b-7719-49d5-a559-4b32780cf785"
+storage_version_token = "1796187246717028"
+content_type = "text/html"
