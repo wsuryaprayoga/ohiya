@@ -5,7 +5,10 @@ import * as Notifications from 'expo-notifications';
 import { Pedometer } from 'expo-sensors';
 import { useAppIdentity } from '@/context/AppIdentityContext';
 import { dateKey, startOfDay } from '@/lib/hydration';
-import { applyWatchReading, mergeBackgroundStepCount, rollDay, sanitizeStepState, startSession, StepState } from '@/lib/activity';
+import {
+  applyWatchReading, DailyStepRecord, mergeBackgroundStepCount, rollDay, sanitizeStepHistory,
+  sanitizeStepState, startSession, StepState, upsertStepDay,
+} from '@/lib/activity';
 import { getBackgroundStepsState, startBackgroundSteps, stopBackgroundSteps } from '@/modules/steps-background';
 import { restoredBestSteps } from '@/lib/achievements';
 
@@ -14,6 +17,8 @@ export type StepStatus = 'checking' | 'unsupported' | 'undetermined' | 'denied' 
 interface StepsCtx {
   status: StepStatus;
   steps: number | null;
+  /** Genuine local per-day sensor totals; dates without measurements are absent. */
+  stepHistory: DailyStepRecord[];
   bestDailySteps: number;
   day: string;
   /** True when Android background tracking is not enabled. */
@@ -36,6 +41,7 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
   const { userId } = useAppIdentity();
   const [status, setStatus] = useState<StepStatus>('checking');
   const [state, setState] = useState<StepState>(() => ({ date: dateKey(Date.now()), steps: 0, lastSeen: null }));
+  const [stepHistory, setStepHistory] = useState<DailyStepRecord[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [bestDailySteps, setBestDailySteps] = useState(0);
   const bestStepsRef = useRef(0);
@@ -48,25 +54,32 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
   const [backgroundReady, setBackgroundReady] = useState(Platform.OS !== 'android');
   const stateRef = useRef(state);
   stateRef.current = state;
+  const stepHistoryRef = useRef<DailyStepRecord[]>([]);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isIOS = Platform.OS === 'ios';
 
-  const persist = useCallback((next: StepState) => {
+  const persist = useCallback((next: StepState, history: DailyStepRecord[]) => {
     if (!userId) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
-      void AsyncStorage.setItem(keyFor(userId), JSON.stringify({ date: next.date, steps: next.steps, bestDailySteps: bestStepsRef.current })).catch(() => {});
+      void AsyncStorage.setItem(keyFor(userId), JSON.stringify({ date: next.date, steps: next.steps, bestDailySteps: bestStepsRef.current, history })).catch(() => {});
     }, 800);
   }, [userId]);
 
-  const update = useCallback((fn: (s: StepState) => StepState) => {
+  const update = useCallback((fn: (s: StepState) => StepState, recordHistory = true) => {
     const next = fn(stateRef.current);
     const best = Math.max(bestStepsRef.current, stateRef.current.steps, next.steps);
     bestStepsRef.current = best;
     setBestDailySteps(best);
     stateRef.current = next;
     setState(next);
-    persist(next);
+    let history = stepHistoryRef.current;
+    if (recordHistory) {
+      history = upsertStepDay(history, next.date, next.steps, dateKey(Date.now()));
+      stepHistoryRef.current = history;
+      setStepHistory(history);
+    }
+    persist(next, history);
   }, [persist]);
 
   useEffect(() => {
@@ -88,18 +101,31 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
     const fresh = { date: today, steps: 0, lastSeen: null };
     stateRef.current = fresh;
     setState(fresh);
+    stepHistoryRef.current = [];
+    setStepHistory([]);
     if (!userId) return;
     let cancelled = false;
     AsyncStorage.getItem(keyFor(userId))
-      .then((raw) => {
+      .then(async (raw) => {
         if (cancelled) return;
         const parsed = raw ? JSON.parse(raw) : null;
         const s = sanitizeStepState(parsed, today);
+        let history = sanitizeStepHistory(parsed?.history, today);
+        if (parsed && typeof parsed === 'object') {
+          const previous = parsed as { date?: unknown; steps?: unknown };
+          if (typeof previous.date === 'string' && typeof previous.steps === 'number' && previous.steps > 0) {
+            history = upsertStepDay(history, previous.date, previous.steps, today);
+          }
+        }
         const best = restoredBestSteps(parsed);
         bestStepsRef.current = best;
         setBestDailySteps(best);
+        stepHistoryRef.current = history;
+        setStepHistory(history);
         stateRef.current = s;
         setState(s);
+        const normalized = JSON.stringify({ date: s.date, steps: s.steps, bestDailySteps: best, history });
+        if (raw && raw !== normalized) await AsyncStorage.setItem(keyFor(userId), normalized);
       })
       .catch(() => {})
       .finally(() => { if (!cancelled) setLoaded(true); });
@@ -248,7 +274,7 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
       }
     };
     if (isIOS) void queryIOS();
-    else update((s) => startSession(s, today()));
+    else update((s) => startSession(s, today()), false);
     let lastQuery = 0;
     const sub = Pedometer.watchStepCount((r) => {
       if (isIOS) {
@@ -259,7 +285,7 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
     });
     const tick = setInterval(() => {
       if (isIOS) void queryIOS();
-      else if (stateRef.current.date !== today()) update((s) => rollDay(s, today()));
+      else if (stateRef.current.date !== today()) update((s) => rollDay(s, today()), false);
     }, 60_000);
     return () => {
       cancelled = true;
@@ -364,6 +390,7 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
       status,
       bestDailySteps: loaded ? bestDailySteps : 0,
       steps: status === 'active' && loaded ? (state.date === today ? state.steps : 0) : null,
+      stepHistory: loaded ? stepHistory : [],
       day: today,
       foregroundOnly: Platform.OS === 'android' && !backgroundEnabled,
       backgroundEnabled,
@@ -376,7 +403,7 @@ export function StepsProvider({ children }: { children: React.ReactNode }) {
       retry: () => setNonce((n) => n + 1),
       openSettings: () => { void Linking.openSettings().catch(() => {}); },
     };
-  }, [status, loaded, state, bestDailySteps, enable, enableBackground, disableBackground, backgroundEnabled, backgroundBusy, backgroundError, notificationPermissionBlocked]);
+  }, [status, loaded, state, stepHistory, bestDailySteps, enable, enableBackground, disableBackground, backgroundEnabled, backgroundBusy, backgroundError, notificationPermissionBlocked]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

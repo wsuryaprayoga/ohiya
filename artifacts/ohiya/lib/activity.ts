@@ -13,6 +13,40 @@ export interface StepState {
   lastSeen: number | null;
 }
 
+export interface DailyStepRecord {
+  date: string;
+  steps: number;
+}
+
+export const STEP_HISTORY_DAYS = 90;
+const MAX_DAILY_STEPS = 1_000_000;
+
+function isDateKey(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function sanitizeStepHistory(raw: unknown, today: string): DailyStepRecord[] {
+  if (!isDateKey(today) || !Array.isArray(raw)) return [];
+  const now = Date.parse(`${today}T00:00:00.000Z`);
+  const byDate = new Map<string, DailyStepRecord>();
+  for (const value of raw) {
+    if (!value || typeof value !== 'object') continue;
+    const record = value as Partial<DailyStepRecord>;
+    if (!isDateKey(record.date) || typeof record.steps !== 'number' || !Number.isFinite(record.steps) || record.steps < 0 || record.steps > MAX_DAILY_STEPS) continue;
+    const elapsed = now - Date.parse(`${record.date}T00:00:00.000Z`);
+    if (elapsed < 0 || elapsed > STEP_HISTORY_DAYS * 86400000) continue;
+    byDate.set(record.date, { date: record.date, steps: Math.round(record.steps) });
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function upsertStepDay(history: DailyStepRecord[], date: string, steps: number, today: string): DailyStepRecord[] {
+  if (!isDateKey(date) || !Number.isFinite(steps) || steps < 0 || steps > MAX_DAILY_STEPS) return history;
+  return sanitizeStepHistory([...history.filter((record) => record.date !== date), { date, steps: Math.round(steps) }], today);
+}
+
 export function rollDay(state: StepState, today: string): StepState {
   return state.date === today ? state : { date: today, steps: 0, lastSeen: state.lastSeen };
 }

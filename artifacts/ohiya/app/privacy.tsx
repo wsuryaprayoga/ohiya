@@ -18,11 +18,11 @@ const SECTIONS = [
   },
   {
     title: 'Lokasi dan cuaca',
-    body: 'Jika kamu mengaktifkan cuaca, lokasi saat digunakan dibulatkan untuk perkiraan sekitar 1 km dan diteruskan melalui Ohiya! ke Open-Meteo dan OpenStreetMap. Koordinat tidak disimpan oleh Ohiya!. Hanya jika kamu menyetujui analitik terbaru, nama kota dari cuaca dapat masuk ringkasan analitik hari itu; tidak ada koordinat perangkat pada analitik. Kota yang tidak tersedia tidak ditebak. Menolak lokasi tidak menghalangi pencatatan minum.',
+    body: 'Jika kamu mengaktifkan cuaca, lokasi saat digunakan dibulatkan untuk perkiraan sekitar 1 km dan diteruskan melalui Ohiya! ke Open-Meteo dan OpenStreetMap. Titik perkiraan disimpan di perangkat untuk mengambil cuaca historis; koordinat tidak disimpan di server atau dilacak di latar belakang. Hapus lokasi tersimpan dari bagian Privasi & data di Profil. Hanya jika kamu menyetujui analitik terbaru, nama kota dari cuaca dapat masuk ringkasan analitik hari itu; koordinat perangkat tidak masuk analitik. Kota yang tidak tersedia tidak ditebak. Menolak lokasi tidak menghalangi pencatatan minum.',
   },
   {
     title: 'Langkah dan rekomendasi minum',
-    body: 'Jika kamu mengizinkan akses aktivitas fisik, Ohiya! membaca jumlah langkah hari ini dari sensor perangkat. Di Android langkah hanya dihitung saat aplikasi terbuka. Jumlah langkah dan keputusan menerima atau mengabaikan tambahan target disimpan di perangkat saja dan tidak dikirim ke server.',
+    body: 'Jika kamu mengizinkan akses aktivitas fisik, Ohiya! membaca jumlah langkah dari sensor perangkat dan menyimpan total harian di perangkat untuk insight. Di Android, langkah hanya dihitung saat aplikasi terbuka kecuali layanan hitung langkah di background diaktifkan. Riwayat langkah dan keputusan target disimpan di perangkat saja dan tidak dikirim ke server.',
   },
   {
     title: 'Keluarga (opsional, dapat dicabut)',
@@ -42,7 +42,7 @@ const SECTIONS = [
   },
   {
     title: 'Penyimpanan dan penghapusan',
-    body: 'Catatan rinci tetap lokal, sedangkan ringkasan Keluarga dan analitik hanya disimpan sesuai izin masing-masing. Status izin analitik disimpan pada akun agar pengiriman dan pencabutan dapat diperiksa; riwayat izin dan audit admin disimpan hingga 365 hari. Menghapus semua catatan menghapus riwayat lokal; cabut izin Analitik untuk menghapus seluruh ringkasan analitik server. Menghapus aplikasi dapat menghapus penyimpanan lokal tetapi tidak otomatis mencabut izin atau menghapus hubungan referral dan periode langganan simulasi di server.',
+    body: 'Catatan minum rinci dan riwayat langkah hingga 90 hari tetap lokal; titik perkiraan cuaca tersimpan sampai kamu menghapusnya dari Profil. Ringkasan Keluarga dan analitik hanya disimpan sesuai izin masing-masing. Status izin analitik disimpan pada akun agar pengiriman dan pencabutan dapat diperiksa; riwayat izin dan audit admin disimpan hingga 365 hari. Menghapus catatan minum menghapus riwayat minum lokal, sedangkan mencabut izin Analitik menghapus seluruh ringkasan analitik server. Menghapus aplikasi dapat menghapus penyimpanan lokal tetapi tidak otomatis mencabut izin atau menghapus hubungan referral dan periode langganan simulasi di server.',
   },
 ] as const;
 

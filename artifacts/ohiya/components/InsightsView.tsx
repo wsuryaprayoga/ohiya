@@ -3,21 +3,38 @@ import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
-import { addDays, fmtMl } from '@/lib/hydration';
+import { addDays, dateKey, fmtMl, startOfDay } from '@/lib/hydration';
 import { BUCKETS, weeklyInsight } from '@/lib/insights';
 import { formatDateRange, periodStart, shiftPeriod } from '@/lib/periods';
 import { DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, StorageBanner, T } from '@/components/ui';
 import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
 import { useSteps } from '@/context/StepsContext';
-import { walkingContext } from '@/lib/hydration-knowledge';
+import { activityWeatherInsight } from '@/lib/activity-insights';
+import { useHistoricalWeather } from '@/hooks/useHistoricalWeather';
 
 export function InsightsView({ header }: { header?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const { status, entries, settings, targetFor, refresh: refreshHydration } = useHydration();
   const steps = useSteps();
-  const walking = walkingContext(steps.steps);
   const [anchor, setAnchor] = useState(() => Date.now());
   const w = useMemo(() => weeklyInsight(entries, targetFor, settings.weekStart, anchor), [entries, targetFor, settings.weekStart, anchor]);
+  const lastCompleteDay = addDays(startOfDay(Date.now()), -1);
+  const selectedEndDay = addDays(w.to, -1);
+  const weatherEndDay = Math.min(lastCompleteDay, selectedEndDay);
+  const weatherStartDate = weatherEndDay >= w.from ? dateKey(w.from) : null;
+  const weatherEndDate = weatherEndDay >= w.from ? dateKey(weatherEndDay) : null;
+  const weatherHistory = useHistoricalWeather(weatherStartDate, weatherEndDate);
+  const activityWeather = useMemo(() => {
+    if (!weatherStartDate || !weatherEndDate) return { matchedDays: 0, groups: [] };
+    return activityWeatherInsight({
+      steps: steps.stepHistory,
+      entries,
+      weather: weatherHistory.days,
+      targetFor,
+      startDate: weatherStartDate,
+      endDate: weatherEndDate,
+    });
+  }, [steps.stepHistory, entries, weatherHistory.days, targetFor, weatherStartDate, weatherEndDate]);
   const refreshPage = useCallback(() => refreshHydration(), [refreshHydration]);
   const { refreshing, onRefresh } = usePullToRefresh(refreshPage);
   const topPad = Math.max(insets.top, Platform.OS === 'web' ? 67 : 0) + 12;
@@ -173,31 +190,37 @@ export function InsightsView({ header }: { header?: React.ReactNode }) {
           </View>
         </View>
 
-        {isCurrent ? (
-          <View testID="walking-insight" style={styles.card}>
-            {steps.steps == null ? (
-              <>
-                <T w="medium" style={styles.cardLabel}>Langkah hari ini</T>
-                <T w="semibold" style={styles.big}>— langkah</T>
-              </>
-            ) : (
-              <>
-                <T w="medium" style={styles.cardLabel}>Konteks aktivitas hari ini</T>
-                <T w="medium" style={{ fontSize: 15, color: palette.navy, marginTop: 8 }}>{walking.title}</T>
-                <T style={styles.cardSub}>
-                  {steps.steps.toLocaleString('id-ID')} langkah · kelompok {walking.band}
-                </T>
-                <T style={[styles.cardSub, { marginTop: 8 }]}>{walking.message}</T>
-                <T style={[styles.cardSub, { marginTop: 8 }]}>
-                  Sumber: sensor langkah perangkat{steps.foregroundOnly ? ', hanya saat aplikasi terbuka' : ', sesuai dukungan perangkat'}. Kelompok aktivitas adalah aturan produk, bukan klasifikasi medis.
-                </T>
-                {settings.exerciseFrequency ? <T style={[styles.cardSub, { marginTop: 8 }]}>
-                  Rutinitas olahraga pilihanmu: {settings.exerciseFrequency === 'rutin' ? 'rutin (≥3 sesi/minggu)' : settings.exerciseFrequency === 'jarang' ? 'jarang (<3 sesi/minggu)' : 'tidak pernah'}. Ini bukan catatan sesi atau ukuran kehilangan cairan.
-                </T> : null}
-              </>
-            )}
-          </View>
-        ) : null}
+        <View testID="walking-insight" style={styles.card}>
+          <T w="medium" style={styles.cardLabel}>Aktivitas jalan, minuman & cuaca</T>
+          {weatherHistory.loading ? (
+            <T style={[styles.cardSub, { marginTop: 8 }]}>Memuat cuaca historis.</T>
+          ) : activityWeather.groups.length ? (
+            <>
+              <T style={[styles.cardSub, { marginTop: 6 }]}>Minuman tercatat dibanding target pada hari dengan data yang cocok.</T>
+              {activityWeather.groups.map((group) => (
+                <View key={group.key} style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: palette.mistBorder }}>
+                  <T w="medium" style={{ fontSize: 14, color: palette.navy }}>{group.label}</T>
+                  <T w="medium" style={{ fontSize: 13, color: palette.ink, marginTop: 5 }}>
+                    Minuman tercatat: {group.intakeCategory === 'target' ? 'target tercapai' : group.intakeCategory}
+                  </T>
+                  {group.commonWeather || group.averageTemperatureC != null ? (
+                    <T style={[styles.cardSub, { marginTop: 4 }]}>
+                      Cuaca: {group.commonWeather ?? 'tercatat'}
+                      {group.averageTemperatureC != null
+                        ? ` · rata-rata ${group.averageTemperatureC.toLocaleString('id-ID', { maximumFractionDigits: 1 })}°C${group.averageTemperatureC >= 30 ? ', cenderung panas' : ''}`
+                        : ''}
+                    </T>
+                  ) : null}
+                  <T style={[styles.cardSub, { marginTop: 4 }]}>{group.matchedDays} hari cocok</T>
+                </View>
+              ))}
+            </>
+          ) : (
+            <T style={[styles.cardSub, { marginTop: 8 }]}>
+              {weatherHistory.failed ? 'Cuaca historis belum tersedia.' : 'Belum cukup hari dengan data yang cocok.'}
+            </T>
+          )}
+        </View>
 
         <View style={styles.card}>
           <T w="medium" style={styles.cardLabel}>Komposisi Minuman Tercatat</T>

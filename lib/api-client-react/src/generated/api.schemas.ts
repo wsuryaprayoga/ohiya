@@ -801,6 +801,34 @@ export interface WeatherLocation {
   longitude: number;
 }
 
+export interface WeatherHistoryRequest {
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
+  latitude: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
+  longitude: number;
+  startDate: string;
+  endDate: string;
+}
+
+export interface DailyHistoricalWeather {
+  date: string;
+  /** @nullable */
+  meanTemperatureC: number | null;
+  /** @nullable */
+  weatherCode: number | null;
+}
+
+export interface WeatherHistoryResponse {
+  /** @maxItems 31 */
+  days: DailyHistoricalWeather[];
+}
+
 export interface LocalWeather {
   /** @nullable */
   city: string | null;

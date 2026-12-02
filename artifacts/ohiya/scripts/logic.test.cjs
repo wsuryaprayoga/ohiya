@@ -7,7 +7,7 @@ const path = require('node:path');
 const ts = require('typescript');
 
 const output = fs.mkdtempSync(path.join(os.tmpdir(), 'ohiya-logic-'));
-for (const name of ['hydration', 'hydration-knowledge', 'body-profile', 'periods', 'weather', 'history-chart', 'insights', 'activity', 'family', 'finance', 'reminder-inbox', 'display-summaries', 'goal-celebration', 'achievements']) {
+for (const name of ['hydration', 'hydration-knowledge', 'body-profile', 'periods', 'weather', 'weather-history', 'history-chart', 'insights', 'activity', 'activity-insights', 'family', 'finance', 'reminder-inbox', 'display-summaries', 'goal-celebration', 'achievements']) {
   const input = fs.readFileSync(path.join(__dirname, '..', 'lib', `${name}.ts`), 'utf8');
   const compiled = ts.transpileModule(input, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   fs.writeFileSync(path.join(output, `${name}.js`), compiled.outputText);
@@ -20,6 +20,8 @@ const periods = require(path.join(output, 'periods.js'));
 const weather = require(path.join(output, 'weather.js'));
 const historyChart = require(path.join(output, 'history-chart.js'));
 const activity = require(path.join(output, 'activity.js'));
+const activityInsights = require(path.join(output, 'activity-insights.js'));
+const weatherHistory = require(path.join(output, 'weather-history.js'));
 const family = require(path.join(output, 'family.js'));
 const finance = require(path.join(output, 'finance.js'));
 const inbox = require(path.join(output, 'reminder-inbox.js'));
@@ -318,6 +320,92 @@ test('android foreground step sessions never overcount and reset per day', () =>
   assert.equal(activity.sanitizeStepState({ date: '2026-03-10', steps: 500 }, '2026-03-11').steps, 0);
   assert.equal(activity.sanitizeStepState({ date: '2026-03-11', steps: -4 }, '2026-03-11').steps, 0);
 });
+
+test('daily step archive keeps measured dates only and rejects invalid, future, and expired records', () => {
+  const today = '2026-04-20';
+  const archive = activity.sanitizeStepHistory([
+    { date: '2026-04-18', steps: 4200 },
+    { date: '2026-04-19', steps: 0 },
+    { date: '2026-04-18', steps: 4300 },
+    { date: '2026-04-21', steps: 1000 },
+    { date: '2025-12-01', steps: 9000 },
+    { date: '2026-04-19', steps: -1 },
+    { date: '2026-13-01', steps: 100 },
+    { date: '2026-04-17', steps: 1_000_001 },
+    null,
+  ], today);
+  assert.deepEqual(archive, [
+    { date: '2026-04-18', steps: 4300 },
+    { date: '2026-04-19', steps: 0 },
+  ]);
+  assert.deepEqual(activity.upsertStepDay(archive, '2026-04-20', 850, today), [
+    { date: '2026-04-18', steps: 4300 },
+    { date: '2026-04-19', steps: 0 },
+    { date: '2026-04-20', steps: 850 },
+  ]);
+});
+
+test('approximate weather locations are rounded before local persistence and reject invalid precision', () => {
+  const rounded = weatherHistory.roundApproximateWeatherLocation(-6.2088, 106.8456);
+  assert.deepEqual(rounded, { latitude: -6.21, longitude: 106.85 });
+  const saved = JSON.stringify(rounded);
+  assert.deepEqual(weatherHistory.parseSavedWeatherLocation(saved), rounded);
+  assert.equal(weatherHistory.parseSavedWeatherLocation(JSON.stringify({ latitude: -6.2088, longitude: 106.8456 })), null);
+  assert.equal(weatherHistory.parseSavedWeatherLocation(JSON.stringify({ latitude: -6.21, longitude: 106.85, city: 'Jakarta' })), null);
+  assert.equal(weatherHistory.parseSavedWeatherLocation(JSON.stringify({ latitude: 91, longitude: 106.85 })), null);
+  assert.equal(weatherHistory.parseSavedWeatherLocation('{'), null);
+});
+
+test('activity-and-drink categories use matched completed days, aligned weather, and no step counts in output', () => {
+  assert.equal(activityInsights.intakeCategoryForRatio(0.499), 'kurang');
+  assert.equal(activityInsights.intakeCategoryForRatio(0.5), 'sedang');
+  assert.equal(activityInsights.intakeCategoryForRatio(0.999), 'sedang');
+  assert.equal(activityInsights.intakeCategoryForRatio(1), 'target');
+  assert.equal(activityInsights.intakeCategoryForRatio(Infinity), null);
+  const start = date(2026, 4, 6);
+  const day = (offset) => hydration.dateKey(date(2026, 4, 6 + offset));
+  const entries = [
+    { id: '1', drinkType: 'water', amountMl: 1200, timestamp: date(2026, 4, 6, 12) },
+    { id: '2', drinkType: 'water', amountMl: 1200, timestamp: date(2026, 4, 7, 12) },
+    { id: '3', drinkType: 'tea', amountMl: 2500, timestamp: date(2026, 4, 8, 12) },
+    { id: '4', drinkType: 'water', amountMl: 2000, timestamp: date(2026, 4, 9, 12) },
+    { id: '5', drinkType: 'water', amountMl: 2000, timestamp: date(2026, 4, 10, 12) },
+    { id: '7', drinkType: 'water', amountMl: 2500, timestamp: date(2026, 4, 11, 12) },
+    { id: '6', drinkType: 'water', amountMl: 2500, timestamp: date(2026, 4, 13, 12) },
+  ];
+  const steps = [
+    { date: day(0), steps: 1000 }, { date: day(1), steps: 1500 },
+    { date: day(2), steps: 6000 }, { date: day(3), steps: 6500 },
+    { date: day(4), steps: 3000 }, { date: day(5), steps: 7000 }, { date: day(7), steps: 7000 },
+  ];
+  const weatherDays = [
+    { date: day(0), meanTemperatureC: 31, weatherCode: 61 },
+    { date: day(1), meanTemperatureC: 30, weatherCode: 61 },
+    { date: day(2), meanTemperatureC: 28, weatherCode: 0 },
+    { date: day(3), meanTemperatureC: 26, weatherCode: 0 },
+    { date: day(4), meanTemperatureC: 29, weatherCode: 3 },
+    { date: day(6), meanTemperatureC: 31, weatherCode: 0 },
+    { date: day(7), meanTemperatureC: 31, weatherCode: 0 },
+  ];
+  const result = activityInsights.activityWeatherInsight({
+    steps, entries, weather: weatherDays, targetFor: () => 2500,
+    startDate: '2026-04-06', endDate: '2026-04-13', now: start + 7 * 86400000,
+  });
+  assert.equal(result.matchedDays, 5);
+  assert.deepEqual(result.groups.map((group) => [group.key, group.intakeCategory, group.matchedDays]), [
+    ['lighter', 'kurang', 2],
+    ['more', 'sedang', 2],
+  ]);
+  assert.equal(result.groups[0].commonWeather, 'Hujan');
+  assert.equal(result.groups[0].averageTemperatureC, 30.5);
+  assert.equal('steps' in result.groups[0], false);
+  const missing = activityInsights.activityWeatherInsight({
+    steps: steps.slice(0, 2), entries: entries.slice(0, 2), weather: weatherDays.slice(0, 2),
+    targetFor: () => 2500, startDate: '2026-04-06', endDate: '2026-04-12', now: start + 7 * 86400000,
+  });
+  assert.deepEqual(missing, { matchedDays: 2, groups: [] });
+});
+
 test('Android background snapshots preserve the larger same-day count and roll over cleanly', () => {
   const current = { date: '2026-03-10', steps: 1250, lastSeen: null };
   assert.deepEqual(activity.mergeBackgroundStepCount(current, '2026-03-10', '2026-03-10', 1300), {

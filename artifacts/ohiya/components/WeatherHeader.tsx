@@ -65,7 +65,7 @@ export function WeatherHeader({ name, date, stepsControl }: { name: string; date
       <Dialog
         visible={consent}
         title="Cuaca di sekitarmu"
-        message="Ohiya! memakai lokasi saat ini untuk mencari kota dan cuaca. Koordinat dibulatkan (sekitar 1 km), lalu dikirim melalui server Ohiya! ke Open-Meteo dan OpenStreetMap. Lokasi tidak disimpan atau dilacak di latar belakang. Catatan minum dan profil tubuh tetap di perangkat."
+        message="Ohiya! memakai lokasi saat ini untuk mencari kota dan cuaca. Koordinat dibulatkan (sekitar 1 km), dikirim melalui server Ohiya! ke Open-Meteo dan OpenStreetMap, lalu disimpan di perangkat untuk mengambil cuaca historis. Koordinat tidak disimpan di server atau dilacak di latar belakang. Hapus lokasi tersimpan dari Profil."
         confirmLabel="Izinkan lokasi"
         cancelLabel="Nanti"
         onCancel={() => setConsent(false)}

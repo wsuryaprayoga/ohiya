@@ -1,5 +1,9 @@
 import { Router, type IRouter } from "express";
-import { GetLocalWeatherBody, GetLocalWeatherResponse } from "@workspace/api-zod";
+import {
+  GetHistoricalWeatherBody, GetHistoricalWeatherResponse,
+  GetLocalWeatherBody, GetLocalWeatherResponse,
+} from "@workspace/api-zod";
+import { parseWeatherArchivePayload, parseWeatherDate, validWeatherRange } from "../lib/weather-history";
 
 const router: IRouter = Router();
 let windowStart = 0;
@@ -88,6 +92,62 @@ router.post("/weather", async (req, res): Promise<void> => {
     // Deliberately omit error objects: fetch errors can contain private coordinates.
     req.log.warn("Weather lookup failed");
     res.status(503).json({ error: "Cuaca belum tersedia. Periksa koneksi lalu coba lagi." });
+  } finally {
+    active--;
+  }
+});
+
+router.post("/weather/history", async (req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
+  const parsed = GetHistoricalWeatherBody.strict().safeParse(req.body);
+  const rawStart = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>).startDate : null;
+  const rawEnd = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>).endDate : null;
+  const start = parseWeatherDate(rawStart);
+  const end = parseWeatherDate(rawEnd);
+  if (!parsed.success || !start || !end || !validWeatherRange(start.value, end.value)) {
+    res.status(400).json({ error: "Koordinat atau rentang tanggal cuaca tidak valid." });
+    return;
+  }
+
+  const now = Date.now();
+  if (now - windowStart >= 60_000) {
+    windowStart = now;
+    requests = 0;
+  }
+  if (requests >= 30 || active >= 4) {
+    res.setHeader("Retry-After", "60");
+    res.status(429).json({ error: "Permintaan cuaca sedang ramai. Coba lagi dalam satu menit." });
+    return;
+  }
+  requests++;
+  active++;
+  const latitude = Math.round(parsed.data.latitude * 100) / 100;
+  const longitude = Math.round(parsed.data.longitude * 100) / 100;
+  try {
+    const url = new URL("https://archive-api.open-meteo.com/v1/archive");
+    url.search = new URLSearchParams({
+      latitude: String(latitude),
+      longitude: String(longitude),
+      start_date: start.value,
+      end_date: end.value,
+      daily: "temperature_2m_mean,weather_code",
+      timezone: "auto",
+    }).toString();
+    const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) throw new Error("historical_weather_provider");
+    const payload = await response.json();
+    const days = parseWeatherArchivePayload(payload, start.value, end.value);
+    const validated = GetHistoricalWeatherResponse.parse({ days });
+    res.json({
+      days: validated.days.map((day) => ({
+        ...day,
+        date: day.date.toISOString().slice(0, 10),
+      })),
+    });
+  } catch {
+    // Deliberately omit error objects: fetch errors can contain private coordinates.
+    req.log.warn("Historical weather lookup failed");
+    res.status(503).json({ error: "Riwayat cuaca belum tersedia. Coba lagi nanti." });
   } finally {
     active--;
   }

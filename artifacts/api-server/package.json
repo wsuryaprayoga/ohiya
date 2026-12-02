@@ -9,6 +9,7 @@
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:duta": "node --experimental-strip-types --test scripts/duta.test.mjs",
+    "test:weather": "node --experimental-strip-types --test scripts/weather-history.test.mjs",
     "test:social": "node scripts/test-social.mjs",
     "test:business": "node scripts/test-business.mjs"
   },

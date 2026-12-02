@@ -32,7 +32,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Ohiya! menggunakan lokasi saat aplikasi dibuka untuk menampilkan kota dan cuaca. Lokasi tidak disimpan.",
+          "locationWhenInUsePermission": "Ohiya! menggunakan lokasi saat aplikasi dibuka untuk cuaca. Titik perkiraan dibulatkan sekitar 1 km, disimpan di perangkat untuk cuaca historis, dan dapat dihapus dari Profil.",
           "locationAlwaysPermission": false,
           "locationAlwaysAndWhenInUsePermission": false,
           "isAndroidBackgroundLocationEnabled": false,
@@ -42,7 +42,7 @@
       [
         "expo-sensors",
         {
-          "motionPermission": "Ohiya! membaca jumlah langkah hari ini untuk memberi estimasi tambahan minum. Data langkah tetap di perangkat."
+          "motionPermission": "Ohiya! membaca langkah untuk insight aktivitas jalan dan menyimpan riwayat lokal hingga 90 hari. Data langkah tidak menambah target minum."
         }
       ]
     ],

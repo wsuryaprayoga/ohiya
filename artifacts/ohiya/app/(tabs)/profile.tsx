@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppIdentity } from '@/context/AppIdentityContext';
@@ -28,6 +29,7 @@ import {
 import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
 import { BodyProfileSheet, bodySummary } from '@/components/BodyProfileSheet';
 import { akgWaterReference } from '@/lib/hydration-knowledge';
+import { weatherLocationKeyFor } from '@/lib/weather-history';
 
 type Info = { title: string; message: string } | null;
 type SheetKind = null | 'body' | 'reminder' | 'family-username';
@@ -99,7 +101,7 @@ export default function Profile() {
   const toast = useToast();
   const [info, setInfo] = useState<Info>(null);
   const [sheet, setSheet] = useState<SheetKind>(null);
-  const [confirm, setConfirm] = useState<null | 'clear' | 'logout'>(null);
+  const [confirm, setConfirm] = useState<null | 'clear' | 'logout' | 'weather-location'>(null);
   const [familyUsernameDraft, setFamilyUsernameDraft] = useState('');
   const [reminderDraft, setReminderDraft] = useState<Settings['reminder']>(settings.reminder);
   const [adultConfirmed, setAdultConfirmed] = useState(false);
@@ -399,6 +401,13 @@ export default function Profile() {
           <Divider />
           <Row testID="privacy-policy" label="Kebijakan Privasi" onPress={() => router.push('/privacy')} />
           <Divider />
+          <Row
+            testID="remove-weather-history-location"
+            label="Hapus lokasi cuaca tersimpan"
+            sub="Menghapus titik perkiraan dari perangkat."
+            onPress={() => setConfirm('weather-location')}
+          />
+          <Divider />
           <Row testID="contact-us" label="Hubungi kami" onPress={() => setInfo({ title: 'Hubungi kami', message: 'Alamat email dukungan Ohiya! belum disiapkan.' })} />
           <Divider />
           <Row
@@ -503,6 +512,24 @@ export default function Profile() {
           setConfirm(null);
           const ok = await clearEntries();
           toast.show(ok ? 'Semua catatan dihapus' : 'Gagal menghapus catatan', ok ? 'ok' : 'err');
+        }}
+      />
+      <Dialog
+        visible={confirm === 'weather-location'}
+        title="Hapus lokasi cuaca tersimpan?"
+        message="Titik lokasi perkiraan di perangkat akan dihapus. Cuaca historis tidak akan dimuat lagi sampai lokasi digunakan kembali."
+        confirmLabel="Hapus lokasi"
+        cancelLabel="Batal"
+        destructive
+        onCancel={() => setConfirm(null)}
+        onConfirm={async () => {
+          setConfirm(null);
+          try {
+            if (userId) await AsyncStorage.removeItem(weatherLocationKeyFor(userId));
+            toast.show('Lokasi cuaca dihapus', 'ok');
+          } catch {
+            toast.show('Gagal menghapus lokasi cuaca', 'err');
+          }
         }}
       />
       <Dialog

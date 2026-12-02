@@ -27,6 +27,12 @@ The user requires GPS-based city lookup and current weather, temperature, humidi
 
 **How to apply:** Preserve these requirements when extending the home screen; do not replace actual location and weather with fixed sample values.
 
+Untuk Wawasan, pengguna meminta korelasi tingkat aktivitas jalan, minuman tercatat vs target, serta cuaca historis; jangan tampilkan angka langkah langsung atau menyimpulkan status hidrasi tubuh. Langkah lama yang tidak tersimpan tidak boleh direka. Lokasi perkiraan untuk arsip cuaca disimpan hanya di perangkat dan dapat dihapus dari Profil.
+
+**Why:** Pengguna secara khusus meminta insight langkah-minum-cuaca dan memilih arsip cuaca berdasarkan lokasi perkiraan tersimpan setelah diberi tahu riwayat langkah dimulai dari sekarang.
+
+**How to apply:** Cocokkan data per tanggal dan gunakan label relatif target, tidak menambah ml dari langkah/panas, serta tangani hari yang tidak memiliki semua sumber data tanpa menebak.
+
 The body profile must include gender (Laki-laki/Perempuan), age (5–70 years), weight with Kg/Lbs, activity (Ringan/Sedang/Aktif), and exercise frequency (Tidak pernah/Jarang/Rutin). Gender, age, activity, and exercise frequency use dropdowns.
 
 **Why:** The user explicitly specified these profile fields and choices.

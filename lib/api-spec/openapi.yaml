@@ -447,7 +447,7 @@ paths:
       operationId: getLocalWeather
       tags: [weather]
       summary: Current weather and city for an approximate foreground location
-      description: Coordinates are processed transiently, never persisted. No hydration or body-profile data is accepted.
+      description: Approximate coordinates are processed transiently, never persisted. No hydration or body-profile data is accepted.
       requestBody:
         required: true
         content:
@@ -467,6 +467,31 @@ paths:
           description: Too many weather requests
         "503":
           description: Weather provider unavailable
+  /weather/history:
+    post:
+      operationId: getHistoricalWeather
+      tags: [weather]
+      summary: Daily historical weather for an approximate location
+      description: Approximate coordinates and the requested date range are processed transiently and never persisted by the server.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WeatherHistoryRequest"
+      responses:
+        "200":
+          description: Daily historical weather; individual measurements may be missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeatherHistoryResponse"
+        "400":
+          description: Invalid coordinates or date range
+        "429":
+          description: Too many weather requests
+        "503":
+          description: Historical weather provider unavailable
   /healthz:
     get:
       operationId: healthCheck
@@ -1022,6 +1047,33 @@ components:
           type: number
           minimum: -180
           maximum: 180
+    WeatherHistoryRequest:
+      type: object
+      additionalProperties: false
+      required: [latitude, longitude, startDate, endDate]
+      properties:
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+    DailyHistoricalWeather:
+      type: object
+      additionalProperties: false
+      required: [date, meanTemperatureC, weatherCode]
+      properties:
+        date: { type: string, format: date }
+        meanTemperatureC: { type: ["number", "null"] }
+        weatherCode: { type: ["integer", "null"] }
+    WeatherHistoryResponse:
+      type: object
+      additionalProperties: false
+      required: [days]
+      properties:
+        days:
+          type: array
+          maxItems: 31
+          items:
+            $ref: "#/components/schemas/DailyHistoricalWeather"
     LocalWeather:
       type: object
       required: [city, temperatureC, humidityPercent, weatherCode, isDay, observedAt, fetchedAt]

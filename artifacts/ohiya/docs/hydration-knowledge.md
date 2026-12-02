@@ -38,11 +38,16 @@ band; the last band applies after that range. Infant references are knowledge
 only, not an infant drinking recommendation. The current profile UI remains
 limited to ages 5–70.
 
-The walking ranges 0–2,000, 2,001–5,000, 5,001–10,000 and over 10,000 are **product
-groupings**, not medical thresholds. They select educational copy only. Unknown
-sensor data is not zero steps. The 30°C hot-weather copy threshold is also a
-product choice, not a physiological coefficient; actual available weather data
-is used without requesting new permissions.
+Walking levels are **product groupings**, not medical thresholds. They compare
+same-day recorded beverages to that day's target for descriptive insight only.
+Unknown sensor data is not zero steps; historical days are used only when step,
+drink-log, and weather records match. Daily step history is stored locally for
+up to 90 days, starting when measurements are recorded; older days are never
+reconstructed from a badge or a single saved total. The 30°C hot-weather context
+is also a product threshold, not a physiological coefficient. Historical
+weather comes from Open-Meteo using a user-selected, rounded location saved
+locally; the server handles coordinates transiently and never logs or stores
+them. The user can remove the saved location from Profile.
 
 Weekly averages and progress use recorded days and disclose sample coverage.
 Period comparisons use the same elapsed window and show each sample size.

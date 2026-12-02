@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useGetLocalWeather } from '@workspace/api-client-react';
 import { useHydration } from '@/context/HydrationContext';
+import { roundApproximateWeatherLocation, weatherLocationKeyFor } from '@/lib/weather-history';
 
 export function useLocalWeather() {
-  const { setAnalyticsCity } = useHydration();
+  const { setAnalyticsCity, userId } = useHydration();
   // Keep the native hook inert on web; browsers use navigator.geolocation.
   const [permission, requestPermission] = Location.useForegroundPermissions({ get: Platform.OS !== 'web' });
   const weather = useGetLocalWeather({ mutation: { retry: false, gcTime: 0 } });
@@ -59,8 +61,22 @@ export function useLocalWeather() {
         longitude = position.coords.longitude;
       }
       if (!mounted.current) return;
-      const result = await weather.mutateAsync({ data: { latitude: Math.round(latitude * 100) / 100, longitude: Math.round(longitude * 100) / 100 } });
-      if (mounted.current) setAnalyticsCity(result.city ?? null);
+      const approximate = roundApproximateWeatherLocation(latitude, longitude);
+      if (!approximate) throw new Error('Lokasi tidak valid untuk cuaca.');
+      let locationSaved = false;
+      if (userId) {
+        try {
+          await AsyncStorage.setItem(weatherLocationKeyFor(userId), JSON.stringify(approximate));
+          locationSaved = true;
+        } catch {
+          if (mounted.current) setMessage('Lokasi perkiraan tidak tersimpan untuk wawasan historis.');
+        }
+      }
+      const result = await weather.mutateAsync({ data: approximate });
+      if (mounted.current) {
+        setAnalyticsCity(result.city ?? null);
+        if (!locationSaved && userId) setMessage('Cuaca tersedia, tetapi lokasi perkiraan tidak tersimpan untuk wawasan historis.');
+      }
     } catch (error) {
       if (mounted.current) setMessage(error instanceof Error && !('status' in error) ? error.message : 'Cuaca belum tersedia. Periksa koneksi lalu coba lagi.');
     } finally {

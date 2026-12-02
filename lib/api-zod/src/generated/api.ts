@@ -767,7 +767,7 @@ export const UpdateDutaActivityResponse = zod.void()
 
 
 /**
- * Coordinates are processed transiently, never persisted. No hydration or body-profile data is accepted.
+ * Approximate coordinates are processed transiently, never persisted. No hydration or body-profile data is accepted.
  * @summary Current weather and city for an approximate foreground location
  */
 export const getLocalWeatherBodyLatitudeMin = -90;
@@ -791,6 +791,38 @@ export const GetLocalWeatherResponse = zod.object({
   "isDay": zod.boolean(),
   "observedAt": zod.string(),
   "fetchedAt": zod.string()
+})
+
+
+/**
+ * Approximate coordinates and the requested date range are processed transiently and never persisted by the server.
+ * @summary Daily historical weather for an approximate location
+ */
+export const getHistoricalWeatherBodyLatitudeMin = -90;
+export const getHistoricalWeatherBodyLatitudeMax = 90;
+
+export const getHistoricalWeatherBodyLongitudeMin = -180;
+export const getHistoricalWeatherBodyLongitudeMax = 180;
+
+
+
+export const GetHistoricalWeatherBody = zod.object({
+  "latitude": zod.number().min(getHistoricalWeatherBodyLatitudeMin).max(getHistoricalWeatherBodyLatitudeMax),
+  "longitude": zod.number().min(getHistoricalWeatherBodyLongitudeMin).max(getHistoricalWeatherBodyLongitudeMax),
+  "startDate": zod.coerce.date(),
+  "endDate": zod.coerce.date()
+})
+
+export const getHistoricalWeatherResponseDaysMax = 31;
+
+
+
+export const GetHistoricalWeatherResponse = zod.object({
+  "days": zod.array(zod.object({
+  "date": zod.coerce.date(),
+  "meanTemperatureC": zod.number().nullable(),
+  "weatherCode": zod.int().nullable()
+})).max(getHistoricalWeatherResponseDaysMax)
 })
 
 

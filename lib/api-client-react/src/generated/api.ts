@@ -60,6 +60,8 @@ import type {
   HealthStatus,
   LocalWeather,
   SearchFamilyUserParams,
+  WeatherHistoryRequest,
+  WeatherHistoryResponse,
   WeatherLocation
 } from './api.schemas';
 
@@ -2308,7 +2310,7 @@ export const getGetLocalWeatherUrl = () => {
 }
 
 /**
- * Coordinates are processed transiently, never persisted. No hydration or body-profile data is accepted.
+ * Approximate coordinates are processed transiently, never persisted. No hydration or body-profile data is accepted.
  * @summary Current weather and city for an approximate foreground location
  */
 export const getLocalWeather = async (weatherLocation: WeatherLocation, options?: Parameters<typeof customFetch>[1]): Promise<LocalWeather> => {
@@ -2386,6 +2388,95 @@ export const useGetLocalWeather = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getGetLocalWeatherMutationOptions(options), queryClient);
+    }
+
+export const getGetHistoricalWeatherUrl = () => {
+
+
+
+
+  return `/api/weather/history`
+}
+
+/**
+ * Approximate coordinates and the requested date range are processed transiently and never persisted by the server.
+ * @summary Daily historical weather for an approximate location
+ */
+export const getHistoricalWeather = async (weatherHistoryRequest: WeatherHistoryRequest, options?: Parameters<typeof customFetch>[1]): Promise<WeatherHistoryResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<WeatherHistoryResponse>(getGetHistoricalWeatherUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(weatherHistoryRequest)
+  }
+);}
+
+
+
+
+
+export const getGetHistoricalWeatherMutationKey = () => ['getHistoricalWeather'] as const;
+
+export const getGetHistoricalWeatherMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getHistoricalWeather>>, TError,GetHistoricalWeatherMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getHistoricalWeather>>, TError,GetHistoricalWeatherMutationVariables, TContext> => {
+
+const mutationKey = getGetHistoricalWeatherMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getHistoricalWeather>>, GetHistoricalWeatherMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getHistoricalWeather(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetHistoricalWeatherMutationResult = NonNullable<Awaited<ReturnType<typeof getHistoricalWeather>>>
+    export type GetHistoricalWeatherMutationBody = BodyType<WeatherHistoryRequest>
+    export type GetHistoricalWeatherMutationError = ErrorType<void>
+    export type GetHistoricalWeatherMutationVariables = {data: BodyType<WeatherHistoryRequest>}
+
+    /**
+ * @summary Daily historical weather for an approximate location
+ */
+export const useGetHistoricalWeather = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getHistoricalWeather>>, TError,GetHistoricalWeatherMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof getHistoricalWeather>>,
+        TError,
+        GetHistoricalWeatherMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetHistoricalWeatherMutationOptions(options), queryClient);
     }
 
 export const getHealthCheckUrl = () => {
