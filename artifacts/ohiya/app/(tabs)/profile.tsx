@@ -19,7 +19,7 @@ import { useSteps } from '@/context/StepsContext';
 import { useDuta } from '@/context/DutaContext';
 import { AchievementBadges } from '@/components/AchievementBadges';
 import {
-  bestStreak, daysTargetMet, fmtLiters, pad, Settings, suggestedTarget, targetForDay, TARGET_MAX, TARGET_MIN, TARGET_STEP,
+  bestStreak, daysTargetMet, fmtLiters, pad, Settings, targetForDay, TARGET_MAX, TARGET_MIN, TARGET_STEP,
 } from '@/lib/hydration';
 import { isValidUsername, normalizeUsername } from '@/lib/family';
 import {
@@ -27,6 +27,7 @@ import {
 } from '@/components/ui';
 import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
 import { BodyProfileSheet, bodySummary } from '@/components/BodyProfileSheet';
+import { WaterReference } from '@/components/WaterReference';
 
 type Info = { title: string; message: string } | null;
 type SheetKind = null | 'body' | 'reminder' | 'family-username';
@@ -176,8 +177,6 @@ export default function Profile() {
       onError: () => toast.show('Persetujuan belum dapat dicabut. Coba lagi.', 'err'),
     });
   };
-  const suggestion = settings.age != null && settings.age < 18 ? null : suggestedTarget(settings.weightKg, settings.activity);
-
   return (
     <View style={styles.root}>
       <ScrollView
@@ -258,10 +257,10 @@ export default function Profile() {
           />
         </View>
 
-        <T w="medium" style={styles.h2}>Goal harian</T>
+        <T w="medium" style={styles.h2}>Target minuman pilihanmu</T>
         <View style={styles.goal}>
           <View style={{ flexDirection: 'row' }}>
-            <T w="medium" style={{ flex: 1, fontSize: 13, color: palette.ink }}>Target harian</T>
+            <T w="medium" style={{ flex: 1, fontSize: 13, color: palette.ink }}>Target pencatatan harian</T>
             <Press testID="adjust-body" haptics="light" onPress={() => setSheet('body')}>
               <T w="medium" style={{ fontSize: 12, color: palette.blue }}>Sesuaikan</T>
             </Press>
@@ -279,13 +278,10 @@ export default function Profile() {
             </Press>
           </View>
           <T style={{ fontSize: 11, color: palette.gray }}>
-            {suggestion
-              ? suggestion === settings.dailyTargetMl
-                ? 'Disesuaikan dengan profil tubuhmu.'
-                : `Saran dari profil tubuhmu: ${fmtLiters(suggestion)} L. Batas ${fmtLiters(TARGET_MIN)} - ${fmtLiters(TARGET_MAX)} L.`
-              : `Isi profil tubuh untuk saran target. Batas ${fmtLiters(TARGET_MIN)} - ${fmtLiters(TARGET_MAX)} L.`}
+            Pengaturan pilihanmu, bukan AKG atau ukuran status hidrasi. Rentang {fmtLiters(TARGET_MIN)}–{fmtLiters(TARGET_MAX)} L adalah batas pengaturan aplikasi, bukan anjuran medis. Ikuti pembatasan dari tenaga kesehatan; pengingat bisa dimatikan.
           </T>
         </View>
+        <WaterReference age={settings.age} gender={settings.gender} />
         <View style={[styles.card, { marginTop: 12 }]}>
           <Row
             testID="body-profile"

@@ -7,13 +7,14 @@ const path = require('node:path');
 const ts = require('typescript');
 
 const output = fs.mkdtempSync(path.join(os.tmpdir(), 'ohiya-logic-'));
-for (const name of ['hydration', 'body-profile', 'periods', 'weather', 'history-chart', 'insights', 'activity', 'family', 'finance', 'reminder-inbox', 'display-summaries', 'goal-celebration', 'achievements']) {
+for (const name of ['hydration', 'hydration-knowledge', 'body-profile', 'periods', 'weather', 'history-chart', 'insights', 'activity', 'family', 'finance', 'reminder-inbox', 'display-summaries', 'goal-celebration', 'achievements']) {
   const input = fs.readFileSync(path.join(__dirname, '..', 'lib', `${name}.ts`), 'utf8');
   const compiled = ts.transpileModule(input, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   fs.writeFileSync(path.join(output, `${name}.js`), compiled.outputText);
 }
 after(() => fs.rmSync(output, { recursive: true, force: true }));
 const hydration = require(path.join(output, 'hydration.js'));
+const knowledge = require(path.join(output, 'hydration-knowledge.js'));
 const body = require(path.join(output, 'body-profile.js'));
 const periods = require(path.join(output, 'periods.js'));
 const weather = require(path.join(output, 'weather.js'));
@@ -74,9 +75,9 @@ test('home hydration message and urine-inspired color state follow daily target 
   assert.equal(hydration.hydrationStatus(1999, 2000), 'mid');
   assert.equal(hydration.hydrationStatus(2000, 2000), 'good');
   assert.equal(hydration.hydrationStatus(2600, 2000), 'good');
-  assert.equal(hydration.hydrationStatusMessage('low'), 'Anda kekurangan cairan. Segera minum!');
-  assert.equal(hydration.hydrationStatusMessage('mid'), 'Anda kurang terhidrasi. Tingkatkan!');
-  assert.equal(hydration.hydrationStatusMessage('good'), 'Anda terhidrasi dengan baik. Pertahankan!');
+  assert.match(hydration.hydrationStatusMessage('low'), /Minuman tercatat/);
+  assert.match(hydration.hydrationStatusMessage('mid'), /target pilihanmu/);
+  assert.match(hydration.hydrationStatusMessage('good'), /Target minuman tercatat/);
 });
 test('Duta totals use only the selected 3, 6 or 12 chart months, including empty data', () => {
   const chart = Array.from({ length: 12 }, (_, i) => ({ recruits: i + 1, network: i * 2 }));
@@ -286,17 +287,20 @@ test('date-aware targets: accepted bonus only on its day, dismissed ignored, inv
   assert.equal(Object.keys(data.stepTargets).length, 2);
 });
 
-test('step recommendation is conservative and capped', () => {
-  assert.equal(activity.stepBonusMl(1999, 2500), 0);
-  assert.equal(activity.stepBonusMl(4100, 2500), 200);
-  assert.equal(activity.stepBonusMl(40000, 2500), 500);
-  assert.equal(activity.stepBonusMl(40000, 4800), 200);
-  assert.equal(activity.stepBonusMl(40000, 5000), 0);
-  const acc = { status: 'accepted', bonusMl: 200, baseMl: 2500, steps: 4000, decidedAt: 1 };
-  assert.equal(activity.pendingRecommendation(5000, 2500, acc), 0);
-  assert.equal(activity.pendingRecommendation(6000, 2500, acc), 300);
-  assert.equal(activity.pendingRecommendation(20000, 2500, { ...acc, status: 'dismissed' }), 0);
-  assert.equal(activity.pendingRecommendation(6000, 3000, acc), 300, 'uses accepted base, not a changed manual base');
+test('progressive walking context uses product bands without a ml modifier', () => {
+  assert.equal(knowledge.walkingContext(null).band, 'unknown');
+  assert.equal(knowledge.walkingContext(NaN).band, 'unknown');
+  for (const [steps, band] of [[0, '0–2.000'], [2000, '0–2.000'], [2001, '2.001–5.000'], [5000, '2.001–5.000'], [5001, '5.001–10.000'], [10000, '5.001–10.000'], [10001, '>10.000']]) {
+    const result = knowledge.walkingContext(steps);
+    assert.equal(result.band, band);
+    assert.equal(result.targetMl, undefined);
+    assert.equal(result.bonusMl, undefined);
+  }
+  assert.equal(activity.stepBonusMl, undefined);
+  assert.equal(hydration.suggestedTarget, undefined);
+  assert.equal(knowledge.hotWeatherContext(null), null);
+  assert.equal(knowledge.hotWeatherContext(29.9), null);
+  assert.match(knowledge.hotWeatherContext(30), /tidak dinaikkan otomatis/);
 });
 
 test('android foreground step sessions never overcount and reset per day', () => {
@@ -424,20 +428,50 @@ test('demo finance reconciles to Rp22.000 and simulates withdrawals idempotently
   assert.equal(finance.maskAccount('4321'), '•••• 4321');
 });
 
-test('dismissing a higher tier keeps the earlier accepted bonus and silences the day', () => {
-  const acc = { status: 'accepted', bonusMl: 200, baseMl: 2500, steps: 4000, decidedAt: 1 };
-  const next = activity.dismissDecision(acc, 2500, 8000, 2);
-  assert.equal(next.status, 'accepted');
-  assert.equal(next.bonusMl, 200);
-  assert.equal(next.suppressed, true);
-  assert.equal(activity.pendingRecommendation(20000, 2500, next), 0);
+test('existing user-accepted step target history survives the new knowledge rules', () => {
+  const next = { status: 'accepted', bonusMl: 200, baseMl: 2500, steps: 4000, decidedAt: 1, suppressed: true };
   const day = date(2026, 4, 1);
   const data = hydration.sanitizeData(JSON.parse(JSON.stringify({ stepTargets: { [hydration.dateKey(day)]: next } })));
   assert.equal(data.stepTargets[hydration.dateKey(day)].suppressed, true);
   assert.equal(hydration.targetForDay(data, day), 2700);
-  const fresh = activity.dismissDecision(undefined, 2500, 4000, 3);
-  assert.equal(fresh.status, 'dismissed');
-  assert.equal(activity.pendingRecommendation(9000, 2500, fresh), 0);
+  assert.equal(hydration.targetForDay(data, day + 86400000), data.settings.dailyTargetMl);
+});
+
+test('AKG maps every exact age boundary to total water, never a beverage target', () => {
+  for (const [age, male, female] of [
+    [1, 1150, 1150], [3, 1150, 1150], [4, 1450, 1450], [6, 1450, 1450],
+    [7, 1650, 1650], [9, 1650, 1650], [10, 1850, 1850], [12, 1850, 1850],
+    [13, 2100, 2100], [15, 2100, 2100], [16, 2300, 2150], [18, 2300, 2150],
+    [19, 2500, 2350], [29, 2500, 2350], [30, 2500, 2350], [49, 2500, 2350],
+    [50, 2500, 2350], [64, 2500, 2350], [65, 1800, 1550], [80, 1800, 1550], [81, 1600, 1400],
+  ]) {
+    assert.equal(knowledge.akgWaterReference(age, 'laki-laki').ml, male, `male age ${age}`);
+    assert.equal(knowledge.akgWaterReference(age, 'perempuan').ml, female, `female age ${age}`);
+  }
+  assert.equal(knowledge.akgWaterReference(25, null), null);
+  assert.equal(knowledge.akgWaterReference(null, 'laki-laki'), null);
+  assert.equal(knowledge.akgWaterReference(-1, 'laki-laki'), null);
+  assert.equal(knowledge.akgWaterReference(9, null).ml, 1650);
+  assert.equal(knowledge.akgWaterReference(25, 'perempuan').metric, 'total_water_adequate_intake');
+  assert.equal(knowledge.AKG_WATER[0].maleMl, 700);
+  assert.equal(knowledge.AKG_WATER[1].femaleMl, 900);
+});
+
+test('weekly insights disclose missing days instead of treating missing logs as no intake', () => {
+  const insights = require(path.join(output, 'insights.js'));
+  const mon = date(2026, 4, 4);
+  const entries = [{ id: 'one', drinkType: 'water', amountMl: 1500, timestamp: mon + 12 * 3600000 }];
+  const w = insights.weeklyInsight(entries, 2500, 1, mon);
+  assert.equal(w.recordedDays, 1);
+  assert.equal(w.daysElapsed, 7);
+  assert.equal(w.avgDaily, 1500);
+  assert.equal(w.score, 60);
+  assert.ok(w.recommendations.every((r) => !/Tambahkan sekitar|gelas kecil setiap hari|dehidrasi/.test(r)));
+  assert.match(w.recommendations[0], /Hari tanpa catatan/);
+  const empty = insights.weeklyInsight([], 2500, 1, mon);
+  assert.equal(empty.score, null);
+  assert.equal(empty.recordedDays, 0);
+  assert.deepEqual(empty.recommendations, []);
 });
 
 test('weekly insight uses date-aware per-day targets', () => {

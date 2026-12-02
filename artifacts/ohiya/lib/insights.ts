@@ -18,6 +18,8 @@ export interface WeeklyInsight {
   prevScore: number | null;
   avgDaily: number;
   daysElapsed: number;
+  recordedDays: number;
+  prevRecordedDays: number;
   avgServing: number | null;
   commonBucket: TimeBucket | null;
   bucketShare: Record<TimeBucket, number>;
@@ -34,13 +36,16 @@ export type TargetInput = number | ((dayStart: number) => number);
 const tgtOf = (t: TargetInput, d: number) => (typeof t === 'function' ? t(d) : t);
 
 function scoreFor(entries: HydrationEntry[], from: number, days: number, target: TargetInput) {
-  if (!entries.some((e) => e.timestamp >= from && e.timestamp < addDays(from, days))) return null;
   let s = 0;
+  let recorded = 0;
   for (let i = 0; i < days; i++) {
     const d = addDays(from, i);
-    s += Math.min(1, totalBetween(entries, d, addDays(d, 1)) / tgtOf(target, d));
+    const total = totalBetween(entries, d, addDays(d, 1));
+    if (!entries.some((e) => e.timestamp >= d && e.timestamp < addDays(d, 1))) continue;
+    recorded++;
+    s += Math.min(1, total / Math.max(1, tgtOf(target, d)));
   }
-  return Math.round((s / days) * 100);
+  return recorded ? Math.round((s / recorded) * 100) : null;
 }
 
 export function weeklyInsight(all: HydrationEntry[], targetInput: TargetInput, weekStart: 0 | 1, anchor = Date.now()): WeeklyInsight {
@@ -48,14 +53,22 @@ export function weeklyInsight(all: HydrationEntry[], targetInput: TargetInput, w
   const to = addDays(from, 7);
   const today = startOfDay(Date.now());
   const daysElapsed = today >= to ? 7 : today < from ? 0 : Math.round((today - from) / 86400000) + 1;
-  const entries = all.filter((e) => e.timestamp >= from && e.timestamp < to).sort((a, b) => a.timestamp - b.timestamp);
+  const entries = all.filter((e) => e.timestamp >= from && e.timestamp < to && e.timestamp <= Date.now()).sort((a, b) => a.timestamp - b.timestamp);
+  const recordedDates = new Set(entries.map((e) => startOfDay(e.timestamp)));
+  const recordedDays = recordedDates.size;
   const total = entries.reduce((s, e) => s + e.amountMl, 0);
   const days = Math.max(1, daysElapsed);
-  const score = daysElapsed ? scoreFor(all, from, days, targetInput) : null;
-  const prevScore = scoreFor(all, addDays(from, -7), 7, targetInput);
+  const score = daysElapsed ? scoreFor(entries, from, days, targetInput) : null;
+  // Compare the same number of elapsed days, never a partial week to a full week.
+  const previousEntries = all.filter((e) => e.timestamp <= Date.now());
+  const prevScore = scoreFor(previousEntries, addDays(from, -7), days, targetInput);
+  const prevRecordedDays = new Set(previousEntries.filter((e) => e.timestamp >= addDays(from, -7) && e.timestamp < addDays(from, -7 + days)).map((e) => startOfDay(e.timestamp))).size;
   let targetSum = 0;
-  for (let i = 0; i < days; i++) targetSum += tgtOf(targetInput, addDays(from, i));
-  const target = Math.round(targetSum / days);
+  for (let i = 0; i < days; i++) {
+    const day = addDays(from, i);
+    if (!recordedDays || recordedDates.has(day)) targetSum += tgtOf(targetInput, day);
+  }
+  const target = Math.round(targetSum / (recordedDays || days));
 
   const bucketCount: Record<TimeBucket, number> = { Pagi: 0, Siang: 0, Sore: 0, Malam: 0 };
   entries.forEach((e) => bucketCount[bucketOf(e.timestamp)]++);
@@ -82,29 +95,25 @@ export function weeklyInsight(all: HydrationEntry[], targetInput: TargetInput, w
   let daysMet = 0;
   for (let i = 0; i < days; i++) {
     const d = addDays(from, i);
-    if (totalBetween(all, d, addDays(d, 1)) >= tgtOf(targetInput, d)) daysMet++;
+    if (totalBetween(entries, d, addDays(d, 1)) >= tgtOf(targetInput, d)) daysMet++;
   }
 
   const avgServing = entries.length ? Math.round(total / entries.length) : null;
-  const avgDaily = Math.round(total / days);
+  // Missing logs are unknown intake, not zero consumption.
+  const avgDaily = recordedDays ? Math.round(total / recordedDays) : 0;
 
   const recs: string[] = [];
   if (entries.length) {
-    if (avgDaily < target) {
-      recs.push(`Rata-rata harianmu ${fmtLiters(avgDaily)} L, kurang ${fmtLiters(target - avgDaily)} L dari target. Tambahkan sekitar ${Math.ceil((target - avgDaily) / 250)} gelas kecil setiap hari.`);
-    } else {
-      recs.push(`Rata-rata harianmu sudah memenuhi target ${fmtLiters(target)} L. Pertahankan ritme ini.`);
-    }
+    recs.push(`Berdasarkan ${recordedDays} dari ${daysElapsed} hari yang memiliki catatan, rata-rata minuman tercatat ${fmtLiters(avgDaily)} L. Hari tanpa catatan tidak berarti tidak minum.`);
     if (longestGap && longestGap.hours >= 3) {
-      recs.push(`Jeda terpanjangmu ${longestGap.hours.toFixed(1).replace('.', ',')} jam. Coba sisipkan satu gelas di tengah rentang itu.`);
+      recs.push(`Jeda antardua catatan dalam hari yang sama mencapai ${longestGap.hours.toFixed(1).replace('.', ',')} jam. Cek apakah ada minuman yang belum dicatat; jeda ini belum memperhitungkan waktu tidur.`);
     }
-    if (bucketShare.Pagi < 0.15) recs.push('Catatan minum di pagi hari masih sedikit. Mulai hari dengan segelas air putih setelah bangun.');
+    if (bucketShare.Pagi < 0.15) recs.push('Catatan pagi relatif sedikit. Jika sesuai rutinitasmu, atur pengingat dalam jam terjaga; jangan mengejar volume sekaligus.');
     const water = composition.find((c) => c.type === 'water');
-    if (water && water.share < 0.6) recs.push(`Air putih baru ${Math.round(water.share * 100)}% dari asupanmu. Utamakan air putih dibanding kopi, teh, atau soda.`);
-    if (avgServing && avgServing < 200) recs.push(`Takaran rata-ratamu ${avgServing} ml. Gelas 250-330 ml bisa mengurangi frekuensi isi ulang.`);
+    if (water && water.share < 0.6) recs.push(`Air putih mencakup ${Math.round(water.share * 100)}% minuman yang dicatat. Proporsi ini menggambarkan catatanmu, bukan penilaian kecukupan cairan.`);
   }
   return {
-    from, to, entries, score, prevScore, avgDaily, daysElapsed, avgServing, commonBucket, bucketShare,
+    from, to, entries, score, prevScore, avgDaily, daysElapsed, recordedDays, prevRecordedDays, avgServing, commonBucket, bucketShare,
     longestGap, composition, topDrink, daysMet, avgTarget: target, recommendations: recs.slice(0, 3),
   };
 }

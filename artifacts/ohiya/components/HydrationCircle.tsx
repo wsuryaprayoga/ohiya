@@ -43,7 +43,7 @@ export function HydrationCircle({ consumedMl, targetMl }: { consumedMl: number; 
   }));
 
   return (
-    <View style={styles.wrap} accessibilityLabel={`${pct} persen dari target harian`}>
+    <View style={styles.wrap} accessibilityLabel={`${pct} persen dari target minuman pilihanmu; bukan pengukuran status hidrasi`}>
       <Svg width={SIZE} height={SIZE} pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ringLayer]}>
         <Circle cx={128} cy={128} r={R} stroke={palette.hydrationTrack} strokeWidth={5} fill="none" />
         <AnimatedCircle
@@ -78,6 +78,7 @@ export function HydrationCircle({ consumedMl, targetMl }: { consumedMl: number; 
           {fmtLiters(targetMl)}
           <T w="light" style={styles.unit}>L</T>
         </T>
+        <T style={styles.caption}>target minuman</T>
       </Animated.View>
     </View>
   );
@@ -91,4 +92,5 @@ const styles = StyleSheet.create({
   small: { color: palette.hydrationText, fontSize: 24, position: 'relative', zIndex: 1 },
   unit: { color: palette.hydrationText, fontSize: 13 },
   pct: { color: palette.hydrationText, fontSize: 64, lineHeight: 78, position: 'relative', zIndex: 1 },
+  caption: { color: palette.hydrationText, fontSize: 11, position: 'relative', zIndex: 1, marginTop: 4 },
 });

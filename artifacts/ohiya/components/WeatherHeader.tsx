@@ -4,6 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { palette } from '@/constants/colors';
 import { useLocalWeather } from '@/hooks/useLocalWeather';
 import { weatherCondition } from '@/lib/weather';
+import { hotWeatherContext } from '@/lib/hydration-knowledge';
 import { Dialog, Press, T } from './ui';
 
 export function WeatherHeader({ name, date, stepsControl }: { name: string; date: string; stepsControl?: React.ReactNode }) {
@@ -57,6 +58,7 @@ export function WeatherHeader({ name, date, stepsControl }: { name: string; date
       </View>
       {!data?.city && data ? <T style={styles.hint}>Nama kota belum tersedia. Tekan lokasi untuk mencoba lagi.</T> : null}
       {weather.message ? <T style={styles.hint} accessibilityRole="alert">{weather.message}</T> : null}
+      {data && hotWeatherContext(data.temperatureC) ? <T style={styles.hint}>{hotWeatherContext(data.temperatureC)}</T> : null}
       {weather.blocked && Platform.OS !== 'web' ? (
         <Press testID="weather-settings" onPress={() => void weather.openSettings()} style={{ paddingVertical: 8 }}><T style={{ color: palette.blue, fontSize: 13 }}>Buka Pengaturan</T></Press>
       ) : null}

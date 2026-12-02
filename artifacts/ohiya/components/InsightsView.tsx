@@ -8,10 +8,14 @@ import { BUCKETS, weeklyInsight } from '@/lib/insights';
 import { formatDateRange, periodStart, shiftPeriod } from '@/lib/periods';
 import { DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, StorageBanner, T } from '@/components/ui';
 import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
+import { useSteps } from '@/context/StepsContext';
+import { walkingContext, HYDRATION_KNOWLEDGE } from '@/lib/hydration-knowledge';
 
 export function InsightsView({ header }: { header?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const { status, entries, settings, targetFor, refresh: refreshHydration } = useHydration();
+  const steps = useSteps();
+  const walking = walkingContext(steps.steps);
   const [anchor, setAnchor] = useState(() => Date.now());
   const w = useMemo(() => weeklyInsight(entries, targetFor, settings.weekStart, anchor), [entries, targetFor, settings.weekStart, anchor]);
   const refreshPage = useCallback(() => refreshHydration(), [refreshHydration]);
@@ -51,7 +55,7 @@ export function InsightsView({ header }: { header?: React.ReactNode }) {
         </View>
 
         <View style={styles.scoreCard}>
-          <T w="medium" style={{ fontSize: 14, color: palette.gray }}>Skor Hidrasi Kamu</T>
+          <T w="medium" style={{ fontSize: 14, color: palette.gray }}>Progres Target Minuman Tercatat</T>
           <T w="semibold" style={{ fontSize: 34, color: palette.gray, lineHeight: 46 }}>
             {w.score ?? '-'}<T style={{ fontSize: 16, color: palette.gray }}>/100</T>
           </T>
@@ -61,31 +65,34 @@ export function InsightsView({ header }: { header?: React.ReactNode }) {
                 <Icon src={ICONS.arrowUp} w={8} h={8} />
               </View>
               <T w="medium" style={{ fontSize: 11, color: palette.gray }}>
-                {Math.abs(delta)} poin {delta >= 0 ? 'lebih tinggi' : 'lebih rendah'} dibanding minggu sebelumnya
+                {Math.abs(delta)} poin {delta >= 0 ? 'lebih tinggi' : 'lebih rendah'} · sampel {w.recordedDays} vs {w.prevRecordedDays} hari tercatat
               </T>
             </View>
           ) : (
             <T style={{ fontSize: 11, color: palette.gray }}>
-              {hasData ? 'Belum ada data minggu sebelumnya untuk dibandingkan.' : 'Skor muncul setelah kamu mencatat minum minggu ini.'}
+              {hasData ? 'Belum ada catatan periode sebelumnya yang sebanding.' : 'Progres muncul setelah kamu mencatat minum minggu ini.'}
             </T>
           )}
+          <T style={{ fontSize: 11, color: palette.gray, marginTop: 6 }}>
+            {w.recordedDays}/{w.daysElapsed} hari memiliki catatan. Hari kosong bukan konsumsi nol; angka ini bukan skor kesehatan atau status hidrasi.
+          </T>
         </View>
 
         <View style={styles.row2}>
           <View style={styles.avgCard}>
-            <T w="medium" style={{ color: palette.white, fontSize: 14 }}>Rata-rata Hidrasi Harian</T>
+            <T w="medium" style={{ color: palette.white, fontSize: 14 }}>Rata-rata Minuman Tercatat</T>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 8 }}>
-              <T w="semibold" style={{ color: palette.white, fontSize: 32 }}>{fmtMl(w.avgDaily)}</T>
+              <T w="semibold" style={{ color: palette.white, fontSize: 32 }}>{hasData ? fmtMl(w.avgDaily) : '—'}</T>
               <T w="medium" style={{ color: palette.paleBlue, fontSize: 13 }}>ml / hari</T>
             </View>
-            <T style={{ color: palette.paleBlue, fontSize: 12, marginTop: 4 }}>Dari target rata-rata {fmtMl(w.avgTarget)} ml per hari</T>
+            <T style={{ color: palette.paleBlue, fontSize: 12, marginTop: 4 }}>Target pilihanmu rata-rata {fmtMl(w.avgTarget)} ml pada hari tercatat</T>
             <View style={{ flex: 1 }} />
             <View style={styles.trackDark}>
               <View style={[styles.fillWhite, { width: `${Math.min(100, pctTarget)}%` }]} />
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
-              <T w="medium" style={{ color: palette.white, fontSize: 11 }}>{pctTarget}% target tercapai</T>
-              <T style={{ color: palette.paleBlue, fontSize: 11 }}>{w.daysElapsed} hari</T>
+              <T w="medium" style={{ color: palette.white, fontSize: 11 }}>{hasData ? `${pctTarget}% target` : 'Belum ada data'}</T>
+              <T style={{ color: palette.paleBlue, fontSize: 11 }}>{w.recordedDays} hari tercatat</T>
             </View>
           </View>
           <View style={styles.servingCard}>
@@ -131,7 +138,8 @@ export function InsightsView({ header }: { header?: React.ReactNode }) {
         </View>
 
         <View style={styles.card}>
-          <T w="medium" style={styles.cardLabel}>Jeda Terpanjang Antar Minum</T>
+          <T w="medium" style={styles.cardLabel}>Jeda Terpanjang Antar Catatan</T>
+          <T style={styles.cardSub}>Dalam hari yang sama; waktu tidur belum diketahui. Bukan bukti tidak minum.</T>
           {w.longestGap ? (
             <>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
@@ -166,15 +174,32 @@ export function InsightsView({ header }: { header?: React.ReactNode }) {
           <View style={[styles.card, styles.half]}>
             <T w="medium" style={{ fontSize: 14, color: palette.gray }}>Target Tercapai</T>
             <T w="semibold" style={{ fontSize: 26, color: palette.ink, marginTop: 6 }}>{w.daysMet}<T style={{ fontSize: 14, color: palette.gray }}> / {w.daysElapsed || 7} hari</T></T>
-            <T style={{ fontSize: 12, color: palette.gray, marginTop: 4 }}>Hari dengan asupan memenuhi target</T>
+            <T style={{ fontSize: 12, color: palette.gray, marginTop: 4 }}>Hari dengan volume tercatat memenuhi target pilihanmu</T>
             <View style={[styles.track, { marginTop: 12 }]}>
               <View style={[styles.trackFill, { width: `${w.daysElapsed ? Math.round((w.daysMet / w.daysElapsed) * 100) : 0}%` }]} />
             </View>
           </View>
         </View>
 
+        {isCurrent ? (
+          <View testID="walking-insight" style={styles.card}>
+            <T w="medium" style={styles.cardLabel}>Konteks aktivitas hari ini</T>
+            <T w="medium" style={{ fontSize: 15, color: palette.navy, marginTop: 8 }}>{walking.title}</T>
+            <T style={styles.cardSub}>
+              {steps.steps == null ? 'Data langkah belum tersedia.' : `${steps.steps.toLocaleString('id-ID')} langkah · kelompok ${walking.band}`}
+            </T>
+            <T style={[styles.cardSub, { marginTop: 8 }]}>{walking.message}</T>
+            <T style={[styles.cardSub, { marginTop: 8 }]}>
+              Sumber: sensor langkah perangkat{steps.steps == null ? ' belum aktif/tersedia' : steps.foregroundOnly ? ', hanya saat aplikasi terbuka' : ', sesuai dukungan perangkat'}. Kelompok aktivitas adalah aturan produk, bukan klasifikasi medis.
+            </T>
+            {settings.exerciseFrequency ? <T style={[styles.cardSub, { marginTop: 8 }]}>
+              Rutinitas olahraga pilihanmu: {settings.exerciseFrequency === 'rutin' ? 'rutin (≥3 sesi/minggu)' : settings.exerciseFrequency === 'jarang' ? 'jarang (<3 sesi/minggu)' : 'tidak pernah'}. Ini bukan catatan sesi atau ukuran kehilangan cairan.
+            </T> : null}
+          </View>
+        ) : null}
+
         <View style={styles.card}>
-          <T w="medium" style={styles.cardLabel}>Komposisi Minuman</T>
+          <T w="medium" style={styles.cardLabel}>Komposisi Minuman Tercatat</T>
           {hasData ? (
             w.composition.map((c) => (
               <View key={c.type} style={styles.compRow}>
@@ -190,6 +215,9 @@ export function InsightsView({ header }: { header?: React.ReactNode }) {
             <T style={[styles.cardSub, { marginTop: 8 }]}>Komposisi muncul setelah ada catatan minggu ini.</T>
           )}
         </View>
+        <T style={{ fontSize: 11, lineHeight: 16, color: palette.gray, marginTop: 12 }}>
+          Berdasarkan catatanmu · Ohiya Knowledge {HYDRATION_KNOWLEDGE.version}. {HYDRATION_KNOWLEDGE.safety}
+        </T>
 
         <T w="medium" style={{ fontSize: 15, color: palette.navy, marginTop: 20, marginBottom: 10 }}>Rekomendasi</T>
         {w.recommendations.length ? (

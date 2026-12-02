@@ -27,7 +27,6 @@ interface Ctx {
   /** Date-aware daily target (base target plus accepted step bonus for that day). */
   targetFor: (t: number) => number;
   todayTarget: number;
-  decideStepTarget: (day: string, decision: StepTargetDecision) => Promise<boolean>;
   retry: () => void;
   refresh: () => Promise<void>;
   addEntry: (e: { drinkType: DrinkType; amountMl: number; timestamp?: number; sugar?: SugarLevel }) => Promise<boolean>;
@@ -269,7 +268,6 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
       stepTargets: visible.stepTargets,
       targetFor: (t: number) => targetForDay(visible, t),
       todayTarget: targetForDay(visible, Date.now()),
-      decideStepTarget: (day, decision) => commit((d) => ({ ...d, stepTargets: { ...d.stepTargets, [day]: decision } })),
       retry: () => setNonce((n) => n + 1),
       refresh,
       addEntry: ({ drinkType, amountMl, timestamp, sugar }) =>

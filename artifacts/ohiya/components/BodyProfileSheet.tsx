@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import { fonts, palette } from '@/constants/colors';
-import { ActivityLevel, ExerciseFrequency, fmtLiters, Gender, Settings, suggestedTarget, WeightUnit } from '@/lib/hydration';
+import { ActivityLevel, ExerciseFrequency, Gender, Settings, WeightUnit } from '@/lib/hydration';
+import { WaterReference } from './WaterReference';
 import { formatWeight, isValidWeightKg, weightFromKg, weightToKg } from '@/lib/body-profile';
 import { Press, PrimaryButton, Sheet, T } from '@/components/ui';
 import { Dropdown, Option } from '@/components/Dropdown';
@@ -10,7 +11,7 @@ import { Dropdown, Option } from '@/components/Dropdown';
 const GENDERS: Option<Gender>[] = [{ value: 'laki-laki', label: 'Laki-laki' }, { value: 'perempuan', label: 'Perempuan' }];
 const AGES: Option<number>[] = Array.from({ length: 66 }, (_, i) => ({ value: i + 5, label: `${i + 5} tahun` }));
 const ACTIVITIES: Option<ActivityLevel>[] = [{ value: 'ringan', label: 'Ringan' }, { value: 'sedang', label: 'Sedang' }, { value: 'aktif', label: 'Aktif' }];
-const EXERCISE: Option<ExerciseFrequency>[] = [{ value: 'tidak-pernah', label: 'Tidak pernah' }, { value: 'jarang', label: 'Jarang' }, { value: 'rutin', label: 'Rutin' }];
+const EXERCISE: Option<ExerciseFrequency>[] = [{ value: 'tidak-pernah', label: 'Tidak pernah' }, { value: 'jarang', label: 'Jarang (<3 sesi/minggu)' }, { value: 'rutin', label: 'Rutin (≥3 sesi/minggu)' }];
 
 const display = (kg: number | null, unit: WeightUnit) => (kg == null ? '' : String(Math.round(weightFromKg(kg, unit) * 10) / 10));
 
@@ -48,8 +49,6 @@ export function BodyProfileSheet({ visible, settings, onClose, onSave }: {
   const typed = text.trim() !== '';
   const kgValid = kg != null && isValidWeightKg(kg);
   const invalid = typed && !kgValid;
-  const minor = age != null && age < 18;
-  const suggestion = kgValid && !minor ? suggestedTarget(kg, activity) : null;
 
   const onText = (v: string) => {
     const clean = v.replace(/[^0-9.,]/g, '').slice(0, 6);
@@ -66,7 +65,6 @@ export function BodyProfileSheet({ visible, settings, onClose, onSave }: {
       gender, age, weightUnit: unit, activity, exerciseFrequency: exercise,
       weightKg: kgValid ? kg : null,
     };
-    if (suggestion) patch.dailyTargetMl = suggestion;
     const ok = await onSave(patch);
     setSaving(false);
     if (ok) onClose();
@@ -94,16 +92,9 @@ export function BodyProfileSheet({ visible, settings, onClose, onSave }: {
           <Dropdown testID="activity" label="Tingkat aktivitas" value={activity} options={ACTIVITIES} onChange={setActivity} />
           <Dropdown testID="exercise" label="Frekuensi olahraga" value={exercise} options={EXERCISE} onChange={setExercise} placeholder="Pilih frekuensi" />
 
-          {minor ? (
-            <View style={st.note}>
-              <T style={{ fontSize: 12, color: palette.navy, lineHeight: 17 }}>Untuk usia di bawah 18 tahun, kebutuhan cairan berbeda dari orang dewasa. Konsultasikan target harian dengan orang tua atau tenaga kesehatan. Target saat ini tidak diubah otomatis.</T>
-            </View>
-          ) : (
-            <T style={[st.hint, { marginTop: 12 }]}>
-              {suggestion ? `Saran target: ${fmtLiters(suggestion)} L / hari (perkiraan umum 33 ml per kg ditambah aktivitas, bukan saran medis).` : 'Isi berat badan untuk melihat saran target.'}
-            </T>
-          )}
-          <PrimaryButton label={saving ? 'Menyimpan...' : suggestion ? 'Simpan & pakai saran' : 'Simpan'} disabled={invalid || saving} onPress={submit} style={{ marginTop: 12 }} />
+          <WaterReference age={age} gender={gender} />
+          <T style={[st.hint, { marginTop: 12 }]}>Menyimpan profil tidak mengubah target minumanmu. Untuk anak, tentukan target bersama orang tua atau tenaga kesehatan.</T>
+          <PrimaryButton label={saving ? 'Menyimpan...' : 'Simpan profil'} disabled={invalid || saving} onPress={submit} style={{ marginTop: 12 }} />
         </KeyboardAwareScrollViewCompat>
     </Sheet>
   );

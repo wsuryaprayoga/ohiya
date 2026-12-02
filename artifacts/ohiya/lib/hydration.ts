@@ -81,9 +81,9 @@ export function hydrationStatus(consumedMl: number, targetMl: number): Hydration
 }
 
 export function hydrationStatusMessage(status: HydrationStatus) {
-  if (status === 'good') return 'Anda terhidrasi dengan baik. Pertahankan!';
-  if (status === 'mid') return 'Anda kurang terhidrasi. Tingkatkan!';
-  return 'Anda kekurangan cairan. Segera minum!';
+  if (status === 'good') return 'Target minuman tercatat tercapai. Pertahankan kebiasaan mencatat!';
+  if (status === 'mid') return 'Minuman tercatat sudah mencapai separuh target pilihanmu.';
+  return 'Minuman tercatat masih di bawah separuh target pilihanmu.';
 }
 
 /** Date-aware target: accepted step bonus for that day keeps the base it was accepted on. */
@@ -230,13 +230,6 @@ export function nextReminder(s: Settings['reminder'], now = Date.now()) {
     if (t > now) return t;
   }
   return base + DAY_MS + s.startHour * 3600000;
-}
-
-export function suggestedTarget(weightKg: number | null, activity: ActivityLevel) {
-  if (!weightKg) return null;
-  const bonus = activity === 'aktif' ? 700 : activity === 'sedang' ? 350 : 0;
-  const raw = weightKg * 33 + bonus;
-  return Math.min(TARGET_MAX, Math.max(TARGET_MIN, Math.round(raw / 50) * 50));
 }
 
 export function sanitizeData(raw: unknown): UserData {

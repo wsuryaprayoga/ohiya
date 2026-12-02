@@ -1,5 +1,3 @@
-import { StepTargetDecision, TARGET_MAX } from './hydration';
-
 /**
  * Step counting rules (device-local only, never uploaded).
  * - Android: expo-sensors only reports steps while the app is in the foreground, counted
@@ -49,28 +47,4 @@ export function mergeBackgroundStepCount(
   const base = rollDay(current, today);
   if (snapshotDay !== today || !Number.isFinite(snapshotSteps) || snapshotSteps < 0) return base;
   return { date: today, steps: Math.max(base.steps, Math.round(snapshotSteps)), lastSeen: null };
-}
-
-/** Conservative: +100 ml per full 2.000 steps, max +500 ml, never above 5.000 ml total. */
-export const STEP_RULE = { perSteps: 2000, mlPerBlock: 100, maxBonusMl: 500 } as const;
-
-export function stepBonusMl(steps: number, baseMl: number) {
-  if (!Number.isFinite(steps) || steps <= 0) return 0;
-  const raw = Math.floor(steps / STEP_RULE.perSteps) * STEP_RULE.mlPerBlock;
-  return Math.max(0, Math.min(STEP_RULE.maxBonusMl, raw, TARGET_MAX - baseMl));
-}
-
-/** Bonus to offer now, or 0. Dismissed days never re-alert; accepted days only offer a higher tier. */
-/** Decision to store when the user dismisses: keeps an earlier accepted bonus, silences the day. */
-export function dismissDecision(prev: StepTargetDecision | undefined, baseMl: number, steps: number, now: number): StepTargetDecision {
-  if (prev?.status === 'accepted') return { ...prev, suppressed: true, decidedAt: now };
-  return { status: 'dismissed', bonusMl: 0, baseMl, steps, decidedAt: now };
-}
-
-export function pendingRecommendation(steps: number, baseMl: number, decision?: StepTargetDecision) {
-  const bonus = stepBonusMl(steps, decision?.status === 'accepted' ? decision.baseMl : baseMl);
-  if (bonus <= 0) return 0;
-  if (!decision) return bonus;
-  if (decision.status === 'dismissed' || decision.suppressed) return 0;
-  return bonus > decision.bonusMl ? bonus : 0;
 }

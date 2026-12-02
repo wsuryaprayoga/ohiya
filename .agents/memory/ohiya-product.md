@@ -9,6 +9,12 @@ Ohiya! is a mobile drinking tracker. The user requested opening, splash, login, 
 
 **How to apply:** Use the supplied Ohiya Figma design as the reference when implementing or extending screens.
 
+Pengguna memilih dokumen Ohiya Hydration Knowledge Base sebagai pengganti aturan rekomendasi sebelumnya: AKG adalah acuan air total, target minuman tetap pilihan pengguna, dan langkah hanya konteks aktivitas tanpa tambahan ml.
+
+**Why:** Setelah konflik dengan rumus berat/aktivitas, bonus langkah, dan pesan diagnosis lama dijelaskan, pengguna memilih “Ikuti dokumen baru”.
+
+**How to apply:** Jangan mengembalikan konversi langkah-ke-ml, menimpa target saat profil disimpan, atau menyimpulkan status hidrasi/dehidrasi dari log. Warna animasi boleh dipertahankan sebagai progres pencatatan; jaga riwayat dan target yang sudah diterima pengguna.
+
 Detailed hydration records should remain in the user's device memory, except for explicitly approved aggregate sharing. The user explicitly selected real Google login rather than a local profile without an online account.
 
 **Why:** The original request says “Semua data disimpan dalam memory device user,” and the user chose “Login sungguhan dengan Google” when asked.
