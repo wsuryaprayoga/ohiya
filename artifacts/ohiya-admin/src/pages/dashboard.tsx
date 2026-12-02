@@ -17,8 +17,10 @@ import {
   getGetAdminAnalyticsOverviewQueryKey, getGetAdminAnalyticsActivityQueryKey,
   getGetAdminAnalyticsCohortsQueryKey, getGetAdminAnalyticsPlatformsQueryKey,
   getGetAdminDutaAnalyticsQueryKey,
+  useGetAdminBusinessAnalytics, getGetAdminBusinessAnalyticsQueryKey,
 } from "@workspace/api-client-react";
-import type { AdminAnalyticsExportAuditDataset } from "@workspace/api-client-react";
+import type { AdminAnalyticsExportAuditDataset, GetAdminBusinessAnalyticsPeriod } from "@workspace/api-client-react";
+import { BusinessSection } from "@/components/business/business-section";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -31,10 +33,9 @@ const INTERVAL_OPTIONS = [
   { label: "24 jam", ms: 24 * 60 * 60 * 1000 },
 ];
 const dateString = (date: Date) => {
-  const y = date.getFullYear();
-  const m = `${date.getMonth() + 1}`.padStart(2, "0");
-  const d = `${date.getDate()}`.padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
 };
 const number = (value: number) => new Intl.NumberFormat("id-ID").format(value);
 const percent = (value: number) => `${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(value)}%`;
@@ -109,6 +110,9 @@ export default function Dashboard() {
   const cohorts = useGetAdminAnalyticsCohorts(params, { query: { enabled: isAllowed, queryKey: getGetAdminAnalyticsCohortsQueryKey(params) } });
   const platforms = useGetAdminAnalyticsPlatforms(params, { query: { enabled: isAllowed, queryKey: getGetAdminAnalyticsPlatformsQueryKey(params) } });
   const duta = useGetAdminDutaAnalytics(params, { query: { enabled: isAllowed, queryKey: getGetAdminDutaAnalyticsQueryKey(params) } });
+  const [period, setPeriod] = useState<GetAdminBusinessAnalyticsPeriod>("day");
+  const bizParams = useMemo(() => ({ from, to, period }), [from, to, period]);
+  const business = useGetAdminBusinessAnalytics(bizParams, { query: { enabled: isAllowed, queryKey: getGetAdminBusinessAnalyticsQueryKey(bizParams) } });
   const exportAudit = useLogAdminAnalyticsExport();
   const [isDark, setIsDark] = useState(() => localStorage.getItem("ohiya-admin-theme") === "dark");
   const [autoRefresh, setAutoRefresh] = useState(false);
@@ -116,7 +120,7 @@ export default function Dashboard() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [isSpinning, setIsSpinning] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const querySet = [overview, activity, cohorts, platforms, duta];
+  const querySet = [overview, activity, cohorts, platforms, duta, business];
   const loading = querySet.some((q) => q.isLoading || q.isFetching);
   const failed = querySet.some((q) => q.isError);
   const accessFailed = access.isError;
@@ -146,7 +150,7 @@ export default function Dashboard() {
     if (!autoRefresh || !isAllowed) return;
     const timer = window.setInterval(() => { void Promise.all(querySet.map((q) => q.refetch())); }, Math.max(5 * 60 * 1000, intervalMs));
     return () => window.clearInterval(timer);
-  }, [autoRefresh, intervalMs, isAllowed, from, to]);
+  }, [autoRefresh, intervalMs, isAllowed, from, to, period]);
 
   const handleRefresh = async () => {
     setIsSpinning(true);
@@ -158,6 +162,7 @@ export default function Dashboard() {
     window.location.assign(`${import.meta.env.BASE_URL}sign-in`);
   };
   const auditExport = (dataset: AdminAnalyticsExportAuditDataset) => exportAudit.mutate({ data: { dataset, from, to } });
+  const auditExportAsync = async (dataset: AdminAnalyticsExportAuditDataset) => { await exportAudit.mutateAsync({ data: { dataset, from, to } }); };
   const gridColor = isDark ? "rgba(255,255,255,0.08)" : "#e7e9e8";
   const tickColor = isDark ? "#a1abb4" : "#748087";
   const activityRows = activity.data ?? [];
@@ -242,7 +247,7 @@ export default function Dashboard() {
           </section>
 
           <p className="mb-4 rounded-xl border border-border bg-card px-4 py-3 text-xs leading-5 text-muted-foreground">
-            Data hanya mencakup pengguna yang menyetujui analitik. “Persetujuan baru” bukan jumlah seluruh pendaftaran; aktivasi berarti membuat catatan hidrasi dalam 7 hari setelah izin.
+            Metrik perilaku dan aktivitas hanya mencakup pengguna yang menyetujui analitik. Jumlah pengguna terdaftar berasal dari semua akun Clerk; metrik Duta berasal dari keanggotaan program. “Persetujuan baru” bukan seluruh pendaftaran.
           </p>
           {failed && <div className="mb-4 flex items-center justify-between rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm" role="alert"><span>Beberapa data gagal dimuat. Metrik yang tersedia tetap ditampilkan.</span><button onClick={() => void handleRefresh()} className="font-bold text-primary">Coba lagi</button></div>}
           <section className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -252,6 +257,9 @@ export default function Dashboard() {
             <Metric label="Tingkat aktivasi" value={overview.data ? (overview.data.activationEligibleUsers > 0 ? percent(overview.data.activationRatePercent) : "—") : "—"} note={overview.data ? (overview.data.activationEligibleUsers > 0 ? `${number(overview.data.activatedUsers)} dari ${number(overview.data.activationEligibleUsers)} pengguna matang` : "Menunggu kohort memiliki 7 hari data") : "Tidak ada data"} icon={Waves} loading={overview.isLoading || overview.isFetching} tone="teal" />
             <Metric label="Retensi hari ke-7" value={overview.data ? (overview.data.retentionDay7EligibleUsers > 0 ? percent(overview.data.retainedDay7Percent) : "—") : "—"} note={overview.data ? (overview.data.retentionDay7EligibleUsers > 0 ? `${number(overview.data.retentionDay7EligibleUsers)} pengguna matang; aktivitas hari 7–13` : "Belum ada pengguna yang memenuhi syarat") : "Tidak ada data"} icon={Droplets} loading={overview.isLoading || overview.isFetching} tone="gold" />
           </section>
+
+          <BusinessSection data={business.data} loading={business.isLoading || business.isFetching} error={business.isError} isDark={isDark}
+            period={period} onPeriod={setPeriod} onAudit={auditExportAsync} onRetry={() => void business.refetch()} />
 
           <section className="mb-3 flex items-end justify-between">
             <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-primary">Engagement</p><h2 className="mt-1 font-display text-xl font-extrabold tracking-tight">Aktivitas & hidrasi</h2></div>

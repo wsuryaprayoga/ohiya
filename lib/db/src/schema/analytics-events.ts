@@ -1,4 +1,4 @@
-import { boolean, date, index, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, date, index, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -11,6 +11,7 @@ export const analyticsEvents = pgTable("analytics_events", {
   appVersion: text("app_version").notNull(),
   loggedCountBucket: text("logged_count_bucket"),
   goalReached: boolean("goal_reached"),
+  behavior: jsonb("behavior"),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   unique("analytics_event_subject_date_type").on(table.subjectId, table.eventDate, table.eventType),

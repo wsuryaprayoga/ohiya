@@ -14,4 +14,10 @@ export const AdminAnalyticsExportAuditDataset = {
   cohorts: 'cohorts',
   platforms: 'platforms',
   duta: 'duta',
+  business: 'business',
+  hydration: 'hydration',
+  drinks: 'drinks',
+  hours: 'hours',
+  segments: 'segments',
+  cities: 'cities',
 } as const;

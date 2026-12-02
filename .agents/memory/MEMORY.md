@@ -1,3 +1,4 @@
 - [Ohiya product requirements](ohiya-product.md) — Figma fidelity, Google login, and device-only hydration data.
 - [Duta program rules](duta-product.md) — Two-level referral commissions, subscription simulations, and the approved activity-date privacy exception.
 - [Preview API transport](preview-api.md) — Expo web must use its own origin and cookies; native clients use an absolute API URL and bearer tokens.
+- [Preview JSX instrumentation](preview-instrumentation.md) — explicit JSX generic arguments can break instrumented preview despite passing TypeScript.

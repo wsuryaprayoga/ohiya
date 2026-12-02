@@ -10,5 +10,5 @@ export type AnalyticsConsentGrantNoticeVersion = typeof AnalyticsConsentGrantNot
 
 
 export const AnalyticsConsentGrantNoticeVersion = {
-  'v1-2026-11-29': 'v1-2026-11-29',
+  'v2-2026-12-02': 'v2-2026-12-02',
 } as const;

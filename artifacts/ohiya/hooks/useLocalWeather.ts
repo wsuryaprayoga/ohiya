@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import { useGetLocalWeather } from '@workspace/api-client-react';
+import { useHydration } from '@/context/HydrationContext';
 
 export function useLocalWeather() {
+  const { setAnalyticsCity } = useHydration();
   // Keep the native hook inert on web; browsers use navigator.geolocation.
   const [permission, requestPermission] = Location.useForegroundPermissions({ get: Platform.OS !== 'web' });
   const weather = useGetLocalWeather({ mutation: { retry: false, gcTime: 0 } });
@@ -57,7 +59,8 @@ export function useLocalWeather() {
         longitude = position.coords.longitude;
       }
       if (!mounted.current) return;
-      await weather.mutateAsync({ data: { latitude: Math.round(latitude * 100) / 100, longitude: Math.round(longitude * 100) / 100 } });
+      const result = await weather.mutateAsync({ data: { latitude: Math.round(latitude * 100) / 100, longitude: Math.round(longitude * 100) / 100 } });
+      if (mounted.current) setAnalyticsCity(result.city ?? null);
     } catch (error) {
       if (mounted.current) setMessage(error instanceof Error && !('status' in error) ? error.message : 'Cuaca belum tersedia. Periksa koneksi lalu coba lagi.');
     } finally {

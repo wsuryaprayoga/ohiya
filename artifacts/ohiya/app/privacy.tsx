@@ -10,7 +10,7 @@ import { Press, T } from '@/components/ui';
 const SECTIONS = [
   {
     title: 'Catatan minum dan profil tubuh',
-    body: 'Isi catatan hidrasi (jenis minuman, takaran, jam, dan pilihan gula), berat badan, usia, jenis kelamin, jumlah langkah, dan preferensi aplikasi disimpan di perangkat ini dan dipisahkan berdasarkan akun yang masuk. Detail tersebut tidak dikirim ke server Ohiya!. Satu-satunya pengecualian adalah ringkasan harian Keluarga yang kamu aktifkan sendiri (lihat bagian Keluarga). Menghapus catatan dari Profil menghapus catatan hidrasi; pengaturan tetap tersimpan.',
+    body: 'Catatan hidrasi rinci (jenis minuman, takaran, jam persis, dan pilihan gula), berat badan, usia persis, jumlah langkah, dan preferensi aplikasi tetap disimpan di perangkat dan dipisahkan berdasarkan akun. Jika kamu mengaktifkan Keluarga atau analitik, ringkasan terbatas dikirim sesuai cakupan yang kamu setujui di bawah. Menghapus catatan dari Profil menghapus catatan hidrasi lokal; pengaturan tetap tersimpan.',
   },
   {
     title: 'Akun dan proses masuk',
@@ -18,7 +18,7 @@ const SECTIONS = [
   },
   {
     title: 'Lokasi dan cuaca',
-    body: 'Jika kamu memilih mengaktifkan cuaca, Ohiya! meminta lokasi saat aplikasi digunakan. Koordinat dibulatkan untuk perkiraan area sekitar 1 km dan dikirim ke layanan Ohiya! untuk mencari nama kota, cuaca, suhu, serta kelembapan. Permintaan diteruskan ke Open-Meteo dan OpenStreetMap. Ohiya! tidak menyimpan lokasi tersebut. Kamu dapat menolak izin lokasi; pencatatan minum tetap dapat digunakan.',
+    body: 'Jika kamu mengaktifkan cuaca, lokasi saat digunakan dibulatkan untuk perkiraan sekitar 1 km dan diteruskan melalui Ohiya! ke Open-Meteo dan OpenStreetMap. Koordinat tidak disimpan oleh Ohiya!. Hanya jika kamu menyetujui analitik terbaru, nama kota dari cuaca dapat masuk ringkasan analitik hari itu; tidak ada koordinat perangkat pada analitik. Kota yang tidak tersedia tidak ditebak. Menolak lokasi tidak menghalangi pencatatan minum.',
   },
   {
     title: 'Langkah dan rekomendasi minum',
@@ -38,11 +38,11 @@ const SECTIONS = [
   },
   {
     title: 'Analitik opsional',
-    body: 'Analitik hanya aktif jika kamu mengizinkannya dan menyatakan berusia 18 tahun ke atas; usia tidak dikirim. Setelah itu, Ohiya! mengirim kategori jumlah catatan yang dibuat setelah izin, pencapaian target dari catatan tersebut, tanggal, platform, dan versi aplikasi. Isi ringkasan tidak memuat nama, email, jumlah mililiter, jenis minuman, detail waktu catatan, atau profil tubuh. ID akun pada sesi dipakai untuk memeriksa izin; event disimpan dengan ID acak, dan dashboard admin hanya menampilkan angka gabungan. Riwayat analitik dihapus otomatis setelah 180 hari. Mencabut izin akan menghentikan pengiriman dan menghapus data analitik yang terkait.',
+    body: 'Analitik bersifat opsional untuk usia 18 tahun ke atas. Setelah izin versi terbaru, aplikasi mengirim ringkasan harian dari catatan setelah izin: total ml, target, jumlah minum, jumlah dan volume per jenis minuman, distribusi per jam WIB, serta jumlah dan total durasi jeda antarminum dalam hari yang sama. Jeda dikelompokkan menurut jam awal, tanpa timestamp persis dan tanpa jeda lintas hari. Segmen yang dikirim: gender, rentang umur (bukan umur persis), nama kota dari cuaca jika tersedia, tingkat aktivitas, dan rutinitas olahraga; juga tanggal, platform, dan versi aplikasi. Catatan rinci, gula, berat badan, langkah, nama, email, dan GPS tidak dimuat dalam ringkasan. ID akun digunakan untuk memeriksa izin; ringkasan memakai ID acak. Admin hanya menerima gabungan, bukan riwayat individu. Izin lama perlu diperbarui untuk cakupan ini; tidak ada pengiriman ulang catatan sebelum izin baru. Retensi 180 hari; mencabut izin menghentikan pengiriman dan menghapus analitik terkait. Mode demo tidak mengirim analitik.',
   },
   {
     title: 'Penyimpanan dan penghapusan',
-    body: 'Catatan hidrasi rinci disimpan secara lokal, bukan melalui sinkronisasi cloud; hanya ringkasan Keluarga yang kamu setujui yang disimpan di server. Status persetujuan analitik disimpan pada ID akun agar Ohiya! dapat mencegah pengiriman sebelum izin dan memproses pencabutan; riwayat persetujuan disimpan hingga 365 hari. Menghapus semua catatan menghapus riwayat hidrasi, sedangkan menghapus aplikasi juga dapat menghapus data lokal yang tersimpan di perangkat. Tindakan tersebut tidak menghapus hubungan referral, periode langganan simulasi, atau tanggal aktivitas Duta yang sudah tercatat di server.',
+    body: 'Catatan rinci tetap lokal, sedangkan ringkasan Keluarga dan analitik hanya disimpan sesuai izin masing-masing. Status izin analitik disimpan pada akun agar pengiriman dan pencabutan dapat diperiksa; riwayat izin dan audit admin disimpan hingga 365 hari. Menghapus semua catatan menghapus riwayat lokal; cabut izin Analitik untuk menghapus seluruh ringkasan analitik server. Menghapus aplikasi dapat menghapus penyimpanan lokal tetapi tidak otomatis mencabut izin atau menghapus hubungan referral dan periode langganan simulasi di server.',
   },
 ] as const;
 

@@ -283,7 +283,7 @@ export const GetAnalyticsConsentResponse = zod.object({
  * @summary Grant optional analytics consent for an adult user
  */
 export const GrantAnalyticsConsentBody = zod.object({
-  "noticeVersion": zod.enum(['v1-2026-11-29']),
+  "noticeVersion": zod.enum(['v2-2026-12-02']),
   "adultAttested": zod.literal(true)
 })
 
@@ -308,6 +308,48 @@ export const RevokeAnalyticsConsentResponse = zod.void()
 export const recordAnalyticsEventsBodyEventsItemEventDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const recordAnalyticsEventsBodyEventsItemAppVersionMax = 32;
 
+export const recordAnalyticsEventsBodyEventsItemBehaviorTotalMlMin = 0;
+export const recordAnalyticsEventsBodyEventsItemBehaviorTotalMlMax = 200000;
+
+export const recordAnalyticsEventsBodyEventsItemBehaviorTargetMlMin = 1000;
+export const recordAnalyticsEventsBodyEventsItemBehaviorTargetMlMax = 5000;
+
+export const recordAnalyticsEventsBodyEventsItemBehaviorDrinkCountMin = 0;
+export const recordAnalyticsEventsBodyEventsItemBehaviorDrinkCountMax = 2000;
+
+export const recordAnalyticsEventsBodyEventsItemBehaviorDrinksItemMlMin = 0;
+export const recordAnalyticsEventsBodyEventsItemBehaviorDrinksItemMlMax = 200000;
+
+export const recordAnalyticsEventsBodyEventsItemBehaviorDrinksItemCountMin = 0;
+export const recordAnalyticsEventsBodyEventsItemBehaviorDrinksItemCountMax = 2000;
+
+export const recordAnalyticsEventsBodyEventsItemBehaviorDrinksMin = 5;
+export const recordAnalyticsEventsBodyEventsItemBehaviorDrinksMax = 5;
+
+export const recordAnalyticsEventsBodyEventsItemBehaviorHoursItemHourMin = 0;
+export const recordAnalyticsEventsBodyEventsItemBehaviorHoursItemHourMax = 23;
+
+export const recordAnalyticsEventsBodyEventsItemBehaviorHoursItemMlMin = 0;
+export const recordAnalyticsEventsBodyEventsItemBehaviorHoursItemMlMax = 200000;
+
+export const recordAnalyticsEventsBodyEventsItemBehaviorHoursItemCountMin = 0;
+export const recordAnalyticsEventsBodyEventsItemBehaviorHoursItemCountMax = 2000;
+
+export const recordAnalyticsEventsBodyEventsItemBehaviorHoursMin = 24;
+export const recordAnalyticsEventsBodyEventsItemBehaviorHoursMax = 24;
+
+export const recordAnalyticsEventsBodyEventsItemBehaviorGapsItemHourMin = 0;
+export const recordAnalyticsEventsBodyEventsItemBehaviorGapsItemHourMax = 23;
+
+export const recordAnalyticsEventsBodyEventsItemBehaviorGapsItemMinutesMin = 0;
+export const recordAnalyticsEventsBodyEventsItemBehaviorGapsItemMinutesMax = 1440;
+
+export const recordAnalyticsEventsBodyEventsItemBehaviorGapsItemCountMax = 2000;
+
+export const recordAnalyticsEventsBodyEventsItemBehaviorGapsMax = 24;
+
+export const recordAnalyticsEventsBodyEventsItemBehaviorCityMax = 100;
+
 export const recordAnalyticsEventsBodyEventsMax = 30;
 
 
@@ -319,7 +361,32 @@ export const RecordAnalyticsEventsBody = zod.object({
   "platform": zod.enum(['ios', 'android', 'web']),
   "appVersion": zod.string().min(1).max(recordAnalyticsEventsBodyEventsItemAppVersionMax),
   "loggedCountBucket": zod.enum(['zero', 'one', 'two_to_four', 'five_or_more']).optional(),
-  "goalReached": zod.boolean().optional()
+  "goalReached": zod.boolean().optional(),
+  "behavior": zod.object({
+  "totalMl": zod.int().min(recordAnalyticsEventsBodyEventsItemBehaviorTotalMlMin).max(recordAnalyticsEventsBodyEventsItemBehaviorTotalMlMax),
+  "targetMl": zod.int().min(recordAnalyticsEventsBodyEventsItemBehaviorTargetMlMin).max(recordAnalyticsEventsBodyEventsItemBehaviorTargetMlMax),
+  "drinkCount": zod.int().min(recordAnalyticsEventsBodyEventsItemBehaviorDrinkCountMin).max(recordAnalyticsEventsBodyEventsItemBehaviorDrinkCountMax),
+  "drinks": zod.array(zod.object({
+  "type": zod.enum(['water', 'coffee', 'tea', 'milk', 'soda']),
+  "ml": zod.int().min(recordAnalyticsEventsBodyEventsItemBehaviorDrinksItemMlMin).max(recordAnalyticsEventsBodyEventsItemBehaviorDrinksItemMlMax),
+  "count": zod.int().min(recordAnalyticsEventsBodyEventsItemBehaviorDrinksItemCountMin).max(recordAnalyticsEventsBodyEventsItemBehaviorDrinksItemCountMax)
+})).min(recordAnalyticsEventsBodyEventsItemBehaviorDrinksMin).max(recordAnalyticsEventsBodyEventsItemBehaviorDrinksMax),
+  "hours": zod.array(zod.object({
+  "hour": zod.int().min(recordAnalyticsEventsBodyEventsItemBehaviorHoursItemHourMin).max(recordAnalyticsEventsBodyEventsItemBehaviorHoursItemHourMax),
+  "ml": zod.int().min(recordAnalyticsEventsBodyEventsItemBehaviorHoursItemMlMin).max(recordAnalyticsEventsBodyEventsItemBehaviorHoursItemMlMax),
+  "count": zod.int().min(recordAnalyticsEventsBodyEventsItemBehaviorHoursItemCountMin).max(recordAnalyticsEventsBodyEventsItemBehaviorHoursItemCountMax)
+})).min(recordAnalyticsEventsBodyEventsItemBehaviorHoursMin).max(recordAnalyticsEventsBodyEventsItemBehaviorHoursMax),
+  "gaps": zod.array(zod.object({
+  "hour": zod.int().min(recordAnalyticsEventsBodyEventsItemBehaviorGapsItemHourMin).max(recordAnalyticsEventsBodyEventsItemBehaviorGapsItemHourMax),
+  "minutes": zod.number().min(recordAnalyticsEventsBodyEventsItemBehaviorGapsItemMinutesMin).max(recordAnalyticsEventsBodyEventsItemBehaviorGapsItemMinutesMax),
+  "count": zod.int().min(1).max(recordAnalyticsEventsBodyEventsItemBehaviorGapsItemCountMax)
+})).max(recordAnalyticsEventsBodyEventsItemBehaviorGapsMax),
+  "gender": zod.enum(['male', 'female', 'unknown']),
+  "ageRange": zod.enum(['18-24', '25-34', '35-44', '45-54', '55-70', 'unknown']),
+  "city": zod.string().min(1).max(recordAnalyticsEventsBodyEventsItemBehaviorCityMax).nullable(),
+  "activity": zod.enum(['low', 'medium', 'high', 'unknown']),
+  "exercise": zod.enum(['never', 'occasional', 'regular', 'unknown'])
+}).optional()
 })).min(1).max(recordAnalyticsEventsBodyEventsMax)
 })
 
@@ -340,6 +407,123 @@ export const RecordAnalyticsEventsResponse = zod.object({
 export const GetAdminAccessResponse = zod.object({
   "authorized": zod.boolean(),
   "configured": zod.boolean()
+})
+
+
+/**
+ * @summary Business and hydration behavior aggregates, never individual records
+ */
+export const getAdminBusinessAnalyticsQueryFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getAdminBusinessAnalyticsQueryToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetAdminBusinessAnalyticsQueryParams = zod.object({
+  "from": zod.coerce.string().regex(getAdminBusinessAnalyticsQueryFromRegExp),
+  "to": zod.coerce.string().regex(getAdminBusinessAnalyticsQueryToRegExp),
+  "period": zod.enum(['day', 'week', 'month'])
+})
+
+export const GetAdminBusinessAnalyticsResponse = zod.object({
+  "from": zod.string(),
+  "to": zod.string(),
+  "period": zod.enum(['day', 'week', 'month']),
+  "timezone": zod.string(),
+  "totalUsers": zod.int().nullable(),
+  "userCountSource": zod.enum(['clerk', 'unavailable']),
+  "analyticsUsers": zod.int(),
+  "dau": zod.int(),
+  "mau": zod.int(),
+  "premiumUsers": zod.int().nullable(),
+  "revenueIdr": zod.number().nullable(),
+  "commissionIdr": zod.number().nullable(),
+  "financialStatus": zod.enum(['unavailable']),
+  "newDuta": zod.int(),
+  "referredDuta": zod.int(),
+  "acquisitionPercent": zod.number().nullable(),
+  "simulatedPremiumUsers": zod.int(),
+  "simulatedRevenueIdr": zod.number(),
+  "simulatedCommissionIdr": zod.number(),
+  "coverage": zod.object({
+  "summaryUsers": zod.int(),
+  "summaryDays": zod.int(),
+  "firstDate": zod.string().nullable(),
+  "lastDate": zod.string().nullable(),
+  "missingCityUsers": zod.int()
+}),
+  "overall": zod.object({
+  "users": zod.int(),
+  "recordingDays": zod.int(),
+  "avgDailyMl": zod.number().nullable(),
+  "avgDrinks": zod.number().nullable(),
+  "goalPercent": zod.number().nullable(),
+  "avgGapHours": zod.number().nullable()
+}),
+  "hydration": zod.array(zod.object({
+  "period": zod.string(),
+  "users": zod.int(),
+  "recordingDays": zod.int(),
+  "avgDailyMl": zod.number().nullable(),
+  "avgPeriodMl": zod.number().nullable(),
+  "totalMl": zod.number()
+})),
+  "drinks": zod.array(zod.object({
+  "period": zod.string(),
+  "type": zod.enum(['water', 'coffee', 'tea', 'milk', 'soda']),
+  "ml": zod.number(),
+  "count": zod.int(),
+  "sharePercent": zod.number()
+})),
+  "hours": zod.array(zod.object({
+  "hour": zod.int(),
+  "count": zod.int(),
+  "ml": zod.number(),
+  "users": zod.int(),
+  "avgGapHours": zod.number().nullable(),
+  "gapCount": zod.int()
+})),
+  "dayparts": zod.array(zod.object({
+  "label": zod.string(),
+  "hours": zod.string(),
+  "recordingDays": zod.int(),
+  "emptyDays": zod.int(),
+  "emptyPercent": zod.number().nullable(),
+  "count": zod.int(),
+  "avgGapHours": zod.number().nullable()
+})),
+  "segments": zod.array(zod.object({
+  "users": zod.int(),
+  "recordingDays": zod.int(),
+  "avgDailyMl": zod.number().nullable(),
+  "avgDrinks": zod.number().nullable(),
+  "goalPercent": zod.number().nullable(),
+  "avgGapHours": zod.number().nullable()
+}).and(zod.object({
+  "dimension": zod.enum(['gender', 'ageRange', 'city', 'activity', 'exercise']),
+  "label": zod.string()
+}))),
+  "cities": zod.array(zod.object({
+  "users": zod.int(),
+  "recordingDays": zod.int(),
+  "avgDailyMl": zod.number().nullable(),
+  "avgDrinks": zod.number().nullable(),
+  "goalPercent": zod.number().nullable(),
+  "avgGapHours": zod.number().nullable()
+}).and(zod.object({
+  "city": zod.string(),
+  "activeUsers": zod.int(),
+  "dutaUsers": zod.int(),
+  "simulatedPremiumUsers": zod.int(),
+  "premiumUsers": zod.int().nullable(),
+  "revenueIdr": zod.number().nullable(),
+  "commissionIdr": zod.number().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable()
+}))),
+  "activity": zod.array(zod.object({
+  "date": zod.string(),
+  "dau": zod.int(),
+  "mau": zod.int()
+}))
 })
 
 
@@ -494,7 +678,7 @@ export const logAdminAnalyticsExportBodyToRegExp = new RegExp('^\\d{4}-\\d{2}-\\
 
 
 export const LogAdminAnalyticsExportBody = zod.object({
-  "dataset": zod.enum(['activity', 'cohorts', 'platforms', 'duta']),
+  "dataset": zod.enum(['activity', 'cohorts', 'platforms', 'duta', 'business', 'hydration', 'drinks', 'hours', 'segments', 'cities']),
   "from": zod.string().regex(logAdminAnalyticsExportBodyFromRegExp),
   "to": zod.string().regex(logAdminAnalyticsExportBodyToRegExp)
 })

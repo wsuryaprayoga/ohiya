@@ -8,6 +8,7 @@
 import type { AnalyticsEventEventType } from './analyticsEventEventType';
 import type { AnalyticsEventLoggedCountBucket } from './analyticsEventLoggedCountBucket';
 import type { AnalyticsEventPlatform } from './analyticsEventPlatform';
+import type { HydrationBehaviorSummary } from './hydrationBehaviorSummary';
 
 export interface AnalyticsEvent {
   eventType: AnalyticsEventEventType;
@@ -21,4 +22,5 @@ export interface AnalyticsEvent {
   appVersion: string;
   loggedCountBucket?: AnalyticsEventLoggedCountBucket;
   goalReached?: boolean;
+  behavior?: HydrationBehaviorSummary;
 }

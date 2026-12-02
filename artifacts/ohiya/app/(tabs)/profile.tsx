@@ -100,6 +100,7 @@ export default function Profile() {
   const [familyUsernameDraft, setFamilyUsernameDraft] = useState('');
   const [reminderDraft, setReminderDraft] = useState<Settings['reminder']>(settings.reminder);
   const [adultConfirmed, setAdultConfirmed] = useState(false);
+  const [analyticsDisclosure, setAnalyticsDisclosure] = useState(false);
   const consentQueryKey = [...getGetAnalyticsConsentQueryKey(), userId ?? 'signed-out'];
   const analyticsConsent = useGetAnalyticsConsent({
     query: {
@@ -377,7 +378,7 @@ export default function Profile() {
                 testID="analytics-consent-toggle"
                 value={analyticsConsent.data?.enabled === true}
                 disabled={isDemo || analyticsBusy || analyticsConsent.isError || (!analyticsConsent.data?.enabled && !canEnableAnalytics)}
-                onValueChange={setAnalyticsConsent}
+                onValueChange={(enabled) => enabled ? setAnalyticsDisclosure(true) : setAnalyticsConsent(false)}
               />
             }
           />
@@ -386,7 +387,7 @@ export default function Profile() {
               testID="analytics-consent-refresh"
               label="Setujui kebijakan terbaru"
               sub="Aktifkan kembali analitik setelah membaca ringkasan privasi."
-              onPress={() => setAnalyticsConsent(true)}
+              onPress={() => setAnalyticsDisclosure(true)}
             />
           ) : null}
           {!isDemo && settings.age == null ? (
@@ -487,6 +488,15 @@ export default function Profile() {
       </Sheet>
 
       <Dialog visible={!!info} title={info?.title ?? ''} message={info?.message ?? ''} onConfirm={() => setInfo(null)} />
+      <Dialog
+        visible={analyticsDisclosure}
+        title="Bagikan ringkasan analitik?"
+        message="Jika kamu setuju, Ohiya! mengirim ringkasan harian setelah izin: total dan target ml, jumlah minum, proporsi jenis minuman, distribusi jam dan rata-rata jeda dalam hari yang sama (WIB), gender, rentang umur, kota dari cuaca jika tersedia, tingkat aktivitas, serta rutinitas olahraga. Tidak termasuk catatan rinci, jam persis, gula, berat badan, atau koordinat GPS. Dashboard admin hanya menampilkan gabungan. Data disimpan 180 hari; mencabut izin menghapus analitik terkait. Hanya untuk usia 18 tahun ke atas."
+        confirmLabel="Setuju dan aktifkan"
+        cancelLabel="Batal"
+        onCancel={() => setAnalyticsDisclosure(false)}
+        onConfirm={() => { setAnalyticsDisclosure(false); setAnalyticsConsent(true); }}
+      />
       <Dialog
         visible={confirm === 'clear'}
         title="Hapus semua catatan?"

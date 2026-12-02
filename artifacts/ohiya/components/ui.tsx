@@ -5,6 +5,7 @@ import {
   Platform,
   Pressable,
   PressableProps,
+  ScrollView,
   StyleProp,
   StyleSheet,
   Text,
@@ -153,8 +154,10 @@ export function Dialog({
       <View style={s.dialogWrap}>
         <View style={s.dialog}>
           <T w="medium" style={{ fontSize: 20, color: palette.ink }}>{title}</T>
-          <T style={{ fontSize: 14, color: palette.gray, marginTop: 8, lineHeight: 20 }}>{message}</T>
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
+          <ScrollView style={{ flexShrink: 1, marginTop: 8 }}>
+            <T style={{ fontSize: 14, color: palette.gray, lineHeight: 20 }}>{message}</T>
+          </ScrollView>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
             {cancelLabel && onCancel ? <GhostButton label={cancelLabel} onPress={onCancel} /> : null}
             <Press
               onPress={onConfirm}
@@ -257,7 +260,7 @@ export const s = StyleSheet.create({
   grabber: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: palette.line, marginBottom: 14 },
   sheetTitle: { fontSize: 22, color: palette.navy, marginBottom: 14 },
   dialogWrap: { flex: 1, backgroundColor: palette.scrim, justifyContent: 'center', padding: 28 },
-  dialog: { backgroundColor: palette.white, borderRadius: 22, padding: 22, maxWidth: 420, width: '100%', alignSelf: 'center' },
+  dialog: { backgroundColor: palette.white, borderRadius: 22, padding: 22, maxWidth: 420, maxHeight: '90%', width: '100%', alignSelf: 'center' },
   toast: { position: 'absolute', alignSelf: 'center', backgroundColor: palette.navy, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 24 },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.dangerSoft, padding: 12, borderRadius: 15, marginBottom: 12 },
   card: { backgroundColor: palette.white, borderWidth: 1, borderColor: palette.line, borderRadius: 15 },

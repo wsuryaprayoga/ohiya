@@ -20,6 +20,7 @@ import {
   isAllowedEventDate,
   isCalendarDate,
 } from "../lib/analytics-utils";
+import { validBehaviorSummary } from "../lib/behavior-validation";
 
 const router: IRouter = Router();
 
@@ -184,14 +185,23 @@ router.post("/analytics/events", async (req, res): Promise<void> => {
       res.status(400).json({ error: "Tanggal analitik tidak valid." });
       return;
     }
-    const hasSummary = event.loggedCountBucket !== undefined || event.goalReached !== undefined;
+    const hasSummary = event.loggedCountBucket !== undefined || event.goalReached !== undefined || event.behavior !== undefined;
     if (
       (event.eventType === "daily_hydration_summary" &&
         (event.loggedCountBucket === undefined || event.goalReached === undefined)) ||
       (event.eventType !== "daily_hydration_summary" && hasSummary)
     ) {
-      res.status(400).json({ error: "Ringkasan hidrasi hanya menerima jumlah dalam kategori dan status target." });
+      res.status(400).json({ error: "Ringkasan hidrasi hanya boleh dikirim pada event ringkasan harian." });
       return;
+    }
+    if (event.behavior) {
+      const summary = event.behavior;
+      const bucket = summary.drinkCount === 0 ? "zero" : summary.drinkCount === 1 ? "one" : summary.drinkCount <= 4 ? "two_to_four" : "five_or_more";
+      if (!validBehaviorSummary(summary) || event.loggedCountBucket !== bucket ||
+          event.goalReached !== (summary.drinkCount > 0 && summary.totalMl >= summary.targetMl)) {
+        res.status(400).json({ error: "Total ringkasan, distribusi, jeda, dan pencapaian target tidak konsisten." });
+        return;
+      }
     }
   }
 
@@ -230,6 +240,7 @@ router.post("/analytics/events", async (req, res): Promise<void> => {
             appVersion: event.appVersion,
             loggedCountBucket: event.loggedCountBucket ?? null,
             goalReached: event.goalReached ?? null,
+            behavior: event.behavior ?? null,
           })
           .onConflictDoUpdate({
             target: [analyticsEvents.subjectId, analyticsEvents.eventDate, analyticsEvents.eventType],
@@ -238,6 +249,7 @@ router.post("/analytics/events", async (req, res): Promise<void> => {
               appVersion: event.appVersion,
               loggedCountBucket: event.loggedCountBucket ?? null,
               goalReached: event.goalReached ?? null,
+              behavior: event.behavior ?? null,
               receivedAt: new Date(),
             },
           });

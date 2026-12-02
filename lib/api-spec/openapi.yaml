@@ -225,6 +225,24 @@ paths:
                 $ref: "#/components/schemas/AdminAccess"
         "401":
           description: Sign-in required
+  /admin/analytics/business:
+    get:
+      operationId: getAdminBusinessAnalytics
+      tags: [admin]
+      summary: Business and hydration behavior aggregates, never individual records
+      parameters:
+        - { in: query, name: from, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+        - { in: query, name: to, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+        - { in: query, name: period, required: true, schema: { type: string, enum: [day, week, month] } }
+      responses:
+        "200":
+          description: Aggregate business metrics with explicit source coverage
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminBusinessAnalytics" }
+        "400": { description: Invalid range }
+        "401": { description: Sign-in required }
+        "403": { description: Administrator access required }
   /admin/analytics/overview:
     get:
       operationId: getAdminAnalyticsOverview
@@ -609,7 +627,7 @@ components:
       additionalProperties: false
       required: [noticeVersion, adultAttested]
       properties:
-        noticeVersion: { type: string, enum: [v1-2026-11-29] }
+        noticeVersion: { type: string, enum: [v2-2026-12-02] }
         adultAttested: { type: boolean, enum: [true] }
     AnalyticsEvent:
       type: object
@@ -634,6 +652,179 @@ components:
           enum: [zero, one, two_to_four, five_or_more]
         goalReached:
           type: boolean
+        behavior:
+          $ref: "#/components/schemas/HydrationBehaviorSummary"
+    HydrationBehaviorSummary:
+      type: object
+      additionalProperties: false
+      required: [totalMl, targetMl, drinkCount, drinks, hours, gaps, gender, ageRange, city, activity, exercise]
+      properties:
+        totalMl: { type: integer, minimum: 0, maximum: 200000 }
+        targetMl: { type: integer, minimum: 1000, maximum: 5000 }
+        drinkCount: { type: integer, minimum: 0, maximum: 2000 }
+        drinks:
+          type: array
+          minItems: 5
+          maxItems: 5
+          items: { $ref: "#/components/schemas/BehaviorDrink" }
+        hours:
+          type: array
+          minItems: 24
+          maxItems: 24
+          items: { $ref: "#/components/schemas/BehaviorHour" }
+        gaps:
+          type: array
+          maxItems: 24
+          items: { $ref: "#/components/schemas/BehaviorGap" }
+        gender: { type: string, enum: [male, female, unknown] }
+        ageRange: { type: string, enum: [18-24, 25-34, 35-44, 45-54, 55-70, unknown] }
+        city: { type: ["string", "null"], minLength: 1, maxLength: 100 }
+        activity: { type: string, enum: [low, medium, high, unknown] }
+        exercise: { type: string, enum: [never, occasional, regular, unknown] }
+    BehaviorDrink:
+      type: object
+      additionalProperties: false
+      required: [type, ml, count]
+      properties:
+        type: { type: string, enum: [water, coffee, tea, milk, soda] }
+        ml: { type: integer, minimum: 0, maximum: 200000 }
+        count: { type: integer, minimum: 0, maximum: 2000 }
+    BehaviorHour:
+      type: object
+      additionalProperties: false
+      required: [hour, ml, count]
+      properties:
+        hour: { type: integer, minimum: 0, maximum: 23 }
+        ml: { type: integer, minimum: 0, maximum: 200000 }
+        count: { type: integer, minimum: 0, maximum: 2000 }
+    BehaviorGap:
+      type: object
+      additionalProperties: false
+      required: [hour, minutes, count]
+      properties:
+        hour: { type: integer, minimum: 0, maximum: 23 }
+        minutes: { type: number, minimum: 0, maximum: 1440 }
+        count: { type: integer, minimum: 1, maximum: 2000 }
+    BehaviorMetrics:
+      type: object
+      required: [users, recordingDays, avgDailyMl, avgDrinks, goalPercent, avgGapHours]
+      properties:
+        users: { type: integer }
+        recordingDays: { type: integer }
+        avgDailyMl: { type: ["number", "null"] }
+        avgDrinks: { type: ["number", "null"] }
+        goalPercent: { type: ["number", "null"] }
+        avgGapHours: { type: ["number", "null"] }
+    BusinessPeriod:
+      type: object
+      required: [period, users, recordingDays, avgDailyMl, avgPeriodMl, totalMl]
+      properties:
+        period: { type: string }
+        users: { type: integer }
+        recordingDays: { type: integer }
+        avgDailyMl: { type: ["number", "null"] }
+        avgPeriodMl: { type: ["number", "null"] }
+        totalMl: { type: number }
+    BusinessDrinkMix:
+      type: object
+      required: [period, type, ml, count, sharePercent]
+      properties:
+        period: { type: string }
+        type: { type: string, enum: [water, coffee, tea, milk, soda] }
+        ml: { type: number }
+        count: { type: integer }
+        sharePercent: { type: number }
+    BusinessHour:
+      type: object
+      required: [hour, count, ml, users, avgGapHours, gapCount]
+      properties:
+        hour: { type: integer }
+        count: { type: integer }
+        ml: { type: number }
+        users: { type: integer }
+        avgGapHours: { type: ["number", "null"] }
+        gapCount: { type: integer }
+    BusinessDaypart:
+      type: object
+      required: [label, hours, recordingDays, emptyDays, emptyPercent, count, avgGapHours]
+      properties:
+        label: { type: string }
+        hours: { type: string }
+        recordingDays: { type: integer }
+        emptyDays: { type: integer }
+        emptyPercent: { type: ["number", "null"] }
+        count: { type: integer }
+        avgGapHours: { type: ["number", "null"] }
+    BusinessSegment:
+      allOf:
+        - $ref: "#/components/schemas/BehaviorMetrics"
+        - type: object
+          required: [dimension, label]
+          properties:
+            dimension: { type: string, enum: [gender, ageRange, city, activity, exercise] }
+            label: { type: string }
+    BusinessCity:
+      allOf:
+        - $ref: "#/components/schemas/BehaviorMetrics"
+        - type: object
+          required: [city, activeUsers, dutaUsers, simulatedPremiumUsers, premiumUsers, revenueIdr, commissionIdr, latitude, longitude]
+          properties:
+            city: { type: string }
+            activeUsers: { type: integer }
+            dutaUsers: { type: integer }
+            simulatedPremiumUsers: { type: integer }
+            premiumUsers: { type: ["integer", "null"] }
+            revenueIdr: { type: ["number", "null"] }
+            commissionIdr: { type: ["number", "null"] }
+            latitude: { type: ["number", "null"] }
+            longitude: { type: ["number", "null"] }
+    BusinessActivity:
+      type: object
+      required: [date, dau, mau]
+      properties:
+        date: { type: string }
+        dau: { type: integer }
+        mau: { type: integer }
+    AdminBusinessAnalytics:
+      type: object
+      required: [from, to, period, timezone, totalUsers, userCountSource, analyticsUsers, dau, mau, premiumUsers, revenueIdr, commissionIdr, financialStatus, newDuta, referredDuta, acquisitionPercent, simulatedPremiumUsers, simulatedRevenueIdr, simulatedCommissionIdr, coverage, overall, hydration, drinks, hours, dayparts, segments, cities, activity]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        period: { type: string, enum: [day, week, month] }
+        timezone: { type: string }
+        totalUsers: { type: ["integer", "null"] }
+        userCountSource: { type: string, enum: [clerk, unavailable] }
+        analyticsUsers: { type: integer }
+        dau: { type: integer }
+        mau: { type: integer }
+        premiumUsers: { type: ["integer", "null"] }
+        revenueIdr: { type: ["number", "null"] }
+        commissionIdr: { type: ["number", "null"] }
+        financialStatus: { type: string, enum: [unavailable] }
+        newDuta: { type: integer }
+        referredDuta: { type: integer }
+        acquisitionPercent: { type: ["number", "null"] }
+        simulatedPremiumUsers: { type: integer }
+        simulatedRevenueIdr: { type: number }
+        simulatedCommissionIdr: { type: number }
+        coverage:
+          type: object
+          required: [summaryUsers, summaryDays, firstDate, lastDate, missingCityUsers]
+          properties:
+            summaryUsers: { type: integer }
+            summaryDays: { type: integer }
+            firstDate: { type: ["string", "null"] }
+            lastDate: { type: ["string", "null"] }
+            missingCityUsers: { type: integer }
+        overall: { $ref: "#/components/schemas/BehaviorMetrics" }
+        hydration: { type: array, items: { $ref: "#/components/schemas/BusinessPeriod" } }
+        drinks: { type: array, items: { $ref: "#/components/schemas/BusinessDrinkMix" } }
+        hours: { type: array, items: { $ref: "#/components/schemas/BusinessHour" } }
+        dayparts: { type: array, items: { $ref: "#/components/schemas/BusinessDaypart" } }
+        segments: { type: array, items: { $ref: "#/components/schemas/BusinessSegment" } }
+        cities: { type: array, items: { $ref: "#/components/schemas/BusinessCity" } }
+        activity: { type: array, items: { $ref: "#/components/schemas/BusinessActivity" } }
     AnalyticsEventBatch:
       type: object
       additionalProperties: false
@@ -747,7 +938,7 @@ components:
       properties:
         dataset:
           type: string
-          enum: [activity, cohorts, platforms, duta]
+          enum: [activity, cohorts, platforms, duta, business, hydration, drinks, hours, segments, cities]
         from: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
         to: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
     AdminAnalyticsExportResult:

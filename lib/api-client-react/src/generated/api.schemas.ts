@@ -237,7 +237,7 @@ export type AnalyticsConsentGrantNoticeVersion = typeof AnalyticsConsentGrantNot
 
 
 export const AnalyticsConsentGrantNoticeVersion = {
-  'v1-2026-11-29': 'v1-2026-11-29',
+  'v2-2026-12-02': 'v2-2026-12-02',
 } as const;
 
 export interface AnalyticsConsentGrant {
@@ -272,6 +272,148 @@ export const AnalyticsEventLoggedCountBucket = {
   five_or_more: 'five_or_more',
 } as const;
 
+export type BehaviorDrinkType = typeof BehaviorDrinkType[keyof typeof BehaviorDrinkType];
+
+
+export const BehaviorDrinkType = {
+  water: 'water',
+  coffee: 'coffee',
+  tea: 'tea',
+  milk: 'milk',
+  soda: 'soda',
+} as const;
+
+export interface BehaviorDrink {
+  type: BehaviorDrinkType;
+  /**
+     * @minimum 0
+     * @maximum 200000
+     */
+  ml: number;
+  /**
+     * @minimum 0
+     * @maximum 2000
+     */
+  count: number;
+}
+
+export interface BehaviorHour {
+  /**
+     * @minimum 0
+     * @maximum 23
+     */
+  hour: number;
+  /**
+     * @minimum 0
+     * @maximum 200000
+     */
+  ml: number;
+  /**
+     * @minimum 0
+     * @maximum 2000
+     */
+  count: number;
+}
+
+export interface BehaviorGap {
+  /**
+     * @minimum 0
+     * @maximum 23
+     */
+  hour: number;
+  /**
+     * @minimum 0
+     * @maximum 1440
+     */
+  minutes: number;
+  /**
+     * @minimum 1
+     * @maximum 2000
+     */
+  count: number;
+}
+
+export type HydrationBehaviorSummaryGender = typeof HydrationBehaviorSummaryGender[keyof typeof HydrationBehaviorSummaryGender];
+
+
+export const HydrationBehaviorSummaryGender = {
+  male: 'male',
+  female: 'female',
+  unknown: 'unknown',
+} as const;
+
+export type HydrationBehaviorSummaryAgeRange = typeof HydrationBehaviorSummaryAgeRange[keyof typeof HydrationBehaviorSummaryAgeRange];
+
+
+export const HydrationBehaviorSummaryAgeRange = {
+  '18-24': '18-24',
+  '25-34': '25-34',
+  '35-44': '35-44',
+  '45-54': '45-54',
+  '55-70': '55-70',
+  unknown: 'unknown',
+} as const;
+
+export type HydrationBehaviorSummaryActivity = typeof HydrationBehaviorSummaryActivity[keyof typeof HydrationBehaviorSummaryActivity];
+
+
+export const HydrationBehaviorSummaryActivity = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  unknown: 'unknown',
+} as const;
+
+export type HydrationBehaviorSummaryExercise = typeof HydrationBehaviorSummaryExercise[keyof typeof HydrationBehaviorSummaryExercise];
+
+
+export const HydrationBehaviorSummaryExercise = {
+  never: 'never',
+  occasional: 'occasional',
+  regular: 'regular',
+  unknown: 'unknown',
+} as const;
+
+export interface HydrationBehaviorSummary {
+  /**
+     * @minimum 0
+     * @maximum 200000
+     */
+  totalMl: number;
+  /**
+     * @minimum 1000
+     * @maximum 5000
+     */
+  targetMl: number;
+  /**
+     * @minimum 0
+     * @maximum 2000
+     */
+  drinkCount: number;
+  /**
+     * @minItems 5
+     * @maxItems 5
+     */
+  drinks: BehaviorDrink[];
+  /**
+     * @minItems 24
+     * @maxItems 24
+     */
+  hours: BehaviorHour[];
+  /** @maxItems 24 */
+  gaps: BehaviorGap[];
+  gender: HydrationBehaviorSummaryGender;
+  ageRange: HydrationBehaviorSummaryAgeRange;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     * @nullable
+     */
+  city: string | null;
+  activity: HydrationBehaviorSummaryActivity;
+  exercise: HydrationBehaviorSummaryExercise;
+}
+
 export interface AnalyticsEvent {
   eventType: AnalyticsEventEventType;
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
@@ -284,6 +426,181 @@ export interface AnalyticsEvent {
   appVersion: string;
   loggedCountBucket?: AnalyticsEventLoggedCountBucket;
   goalReached?: boolean;
+  behavior?: HydrationBehaviorSummary;
+}
+
+export interface BehaviorMetrics {
+  users: number;
+  recordingDays: number;
+  /** @nullable */
+  avgDailyMl: number | null;
+  /** @nullable */
+  avgDrinks: number | null;
+  /** @nullable */
+  goalPercent: number | null;
+  /** @nullable */
+  avgGapHours: number | null;
+}
+
+export interface BusinessPeriod {
+  period: string;
+  users: number;
+  recordingDays: number;
+  /** @nullable */
+  avgDailyMl: number | null;
+  /** @nullable */
+  avgPeriodMl: number | null;
+  totalMl: number;
+}
+
+export type BusinessDrinkMixType = typeof BusinessDrinkMixType[keyof typeof BusinessDrinkMixType];
+
+
+export const BusinessDrinkMixType = {
+  water: 'water',
+  coffee: 'coffee',
+  tea: 'tea',
+  milk: 'milk',
+  soda: 'soda',
+} as const;
+
+export interface BusinessDrinkMix {
+  period: string;
+  type: BusinessDrinkMixType;
+  ml: number;
+  count: number;
+  sharePercent: number;
+}
+
+export interface BusinessHour {
+  hour: number;
+  count: number;
+  ml: number;
+  users: number;
+  /** @nullable */
+  avgGapHours: number | null;
+  gapCount: number;
+}
+
+export interface BusinessDaypart {
+  label: string;
+  hours: string;
+  recordingDays: number;
+  emptyDays: number;
+  /** @nullable */
+  emptyPercent: number | null;
+  count: number;
+  /** @nullable */
+  avgGapHours: number | null;
+}
+
+export type BusinessSegmentDimension = typeof BusinessSegmentDimension[keyof typeof BusinessSegmentDimension];
+
+
+export const BusinessSegmentDimension = {
+  gender: 'gender',
+  ageRange: 'ageRange',
+  city: 'city',
+  activity: 'activity',
+  exercise: 'exercise',
+} as const;
+
+export type BusinessSegment = BehaviorMetrics & {
+  dimension: BusinessSegmentDimension;
+  label: string;
+};
+
+export type BusinessCity = BehaviorMetrics & ({
+  city: string;
+  activeUsers: number;
+  dutaUsers: number;
+  simulatedPremiumUsers: number;
+  /** @nullable */
+  premiumUsers: number | null;
+  /** @nullable */
+  revenueIdr: number | null;
+  /** @nullable */
+  commissionIdr: number | null;
+  /** @nullable */
+  latitude: number | null;
+  /** @nullable */
+  longitude: number | null;
+});
+
+export interface BusinessActivity {
+  date: string;
+  dau: number;
+  mau: number;
+}
+
+export type AdminBusinessAnalyticsPeriod = typeof AdminBusinessAnalyticsPeriod[keyof typeof AdminBusinessAnalyticsPeriod];
+
+
+export const AdminBusinessAnalyticsPeriod = {
+  day: 'day',
+  week: 'week',
+  month: 'month',
+} as const;
+
+export type AdminBusinessAnalyticsUserCountSource = typeof AdminBusinessAnalyticsUserCountSource[keyof typeof AdminBusinessAnalyticsUserCountSource];
+
+
+export const AdminBusinessAnalyticsUserCountSource = {
+  clerk: 'clerk',
+  unavailable: 'unavailable',
+} as const;
+
+export type AdminBusinessAnalyticsFinancialStatus = typeof AdminBusinessAnalyticsFinancialStatus[keyof typeof AdminBusinessAnalyticsFinancialStatus];
+
+
+export const AdminBusinessAnalyticsFinancialStatus = {
+  unavailable: 'unavailable',
+} as const;
+
+export type AdminBusinessAnalyticsCoverage = {
+  summaryUsers: number;
+  summaryDays: number;
+  /** @nullable */
+  firstDate: string | null;
+  /** @nullable */
+  lastDate: string | null;
+  missingCityUsers: number;
+};
+
+export interface AdminBusinessAnalytics {
+  from: string;
+  to: string;
+  period: AdminBusinessAnalyticsPeriod;
+  timezone: string;
+  /** @nullable */
+  totalUsers: number | null;
+  userCountSource: AdminBusinessAnalyticsUserCountSource;
+  analyticsUsers: number;
+  dau: number;
+  mau: number;
+  /** @nullable */
+  premiumUsers: number | null;
+  /** @nullable */
+  revenueIdr: number | null;
+  /** @nullable */
+  commissionIdr: number | null;
+  financialStatus: AdminBusinessAnalyticsFinancialStatus;
+  newDuta: number;
+  referredDuta: number;
+  /** @nullable */
+  acquisitionPercent: number | null;
+  simulatedPremiumUsers: number;
+  simulatedRevenueIdr: number;
+  simulatedCommissionIdr: number;
+  coverage: AdminBusinessAnalyticsCoverage;
+  overall: BehaviorMetrics;
+  hydration: BusinessPeriod[];
+  drinks: BusinessDrinkMix[];
+  hours: BusinessHour[];
+  dayparts: BusinessDaypart[];
+  segments: BusinessSegment[];
+  cities: BusinessCity[];
+  activity: BusinessActivity[];
 }
 
 export interface AnalyticsEventBatch {
@@ -401,6 +718,12 @@ export const AdminAnalyticsExportAuditDataset = {
   cohorts: 'cohorts',
   platforms: 'platforms',
   duta: 'duta',
+  business: 'business',
+  hydration: 'hydration',
+  drinks: 'drinks',
+  hours: 'hours',
+  segments: 'segments',
+  cities: 'cities',
 } as const;
 
 export interface AdminAnalyticsExportAudit {
@@ -500,6 +823,27 @@ export type SearchFamilyUserParams = {
  */
 username: string;
 };
+
+export type GetAdminBusinessAnalyticsParams = {
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+from: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+to: string;
+period: GetAdminBusinessAnalyticsPeriod;
+};
+
+export type GetAdminBusinessAnalyticsPeriod = typeof GetAdminBusinessAnalyticsPeriod[keyof typeof GetAdminBusinessAnalyticsPeriod];
+
+
+export const GetAdminBusinessAnalyticsPeriod = {
+  day: 'day',
+  week: 'week',
+  month: 'month',
+} as const;
 
 export type GetAdminAnalyticsOverviewParams = {
 /**

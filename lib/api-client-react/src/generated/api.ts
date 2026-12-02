@@ -30,6 +30,7 @@ import type {
   AdminAnalyticsExportAudit,
   AdminAnalyticsExportResult,
   AdminAnalyticsOverview,
+  AdminBusinessAnalytics,
   AdminDailyActivity,
   AdminDutaAnalytics,
   AdminPlatformBreakdown,
@@ -53,6 +54,7 @@ import type {
   GetAdminAnalyticsCohortsParams,
   GetAdminAnalyticsOverviewParams,
   GetAdminAnalyticsPlatformsParams,
+  GetAdminBusinessAnalyticsParams,
   GetAdminDutaAnalyticsParams,
   GetDutaDashboardParams,
   HealthStatus,
@@ -1265,6 +1267,114 @@ export function useGetAdminAccess<TData = Awaited<ReturnType<typeof getAdminAcce
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAdminAccessQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminBusinessAnalyticsUrl = (params: GetAdminBusinessAnalyticsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/analytics/business?${stringifiedParams}` : `/api/admin/analytics/business`
+}
+
+/**
+ * @summary Business and hydration behavior aggregates, never individual records
+ */
+export const getAdminBusinessAnalytics = async (params: GetAdminBusinessAnalyticsParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminBusinessAnalytics> => {
+
+  return customFetch<AdminBusinessAnalytics>(getGetAdminBusinessAnalyticsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminBusinessAnalyticsQueryKey = (params?: GetAdminBusinessAnalyticsParams,) => {
+    return [
+    `/api/admin/analytics/business`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAdminBusinessAnalyticsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminBusinessAnalytics>>, TError = ErrorType<void>>(params: GetAdminBusinessAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminBusinessAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminBusinessAnalyticsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminBusinessAnalytics>>> = ({ signal }) => getAdminBusinessAnalytics(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminBusinessAnalytics>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminBusinessAnalyticsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminBusinessAnalytics>>>
+export type GetAdminBusinessAnalyticsQueryError = ErrorType<void>
+
+
+export function useGetAdminBusinessAnalytics<TData = Awaited<ReturnType<typeof getAdminBusinessAnalytics>>, TError = ErrorType<void>>(
+ params: GetAdminBusinessAnalyticsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminBusinessAnalytics>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminBusinessAnalytics>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminBusinessAnalytics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminBusinessAnalytics<TData = Awaited<ReturnType<typeof getAdminBusinessAnalytics>>, TError = ErrorType<void>>(
+ params: GetAdminBusinessAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminBusinessAnalytics>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminBusinessAnalytics>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminBusinessAnalytics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminBusinessAnalytics<TData = Awaited<ReturnType<typeof getAdminBusinessAnalytics>>, TError = ErrorType<void>>(
+ params: GetAdminBusinessAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminBusinessAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Business and hydration behavior aggregates, never individual records
+ */
+
+export function useGetAdminBusinessAnalytics<TData = Awaited<ReturnType<typeof getAdminBusinessAnalytics>>, TError = ErrorType<void>>(
+ params: GetAdminBusinessAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminBusinessAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminBusinessAnalyticsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

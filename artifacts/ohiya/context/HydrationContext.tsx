@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useAppIdentity } from '@/context/AppIdentityContext';
 import {
   getGetAnalyticsConsentQueryKey,
@@ -10,6 +10,7 @@ import {
   useRecordAnalyticsEvents,
 } from '@workspace/api-client-react';
 import { ANALYTICS_NOTICE_VERSION } from '@workspace/api-zod';
+import { analyticsDate, behaviorSummary } from '@/lib/analytics-summary';
 import {
   DrinkType, HydrationEntry, makeId, normalizeEntry, sanitizeData, Settings, StepTargetDecision, SugarLevel, targetForDay, UserData,
 } from '@/lib/hydration';
@@ -34,6 +35,7 @@ interface Ctx {
   deleteEntry: (id: string) => Promise<boolean>;
   updateSettings: (patch: Partial<Settings>) => Promise<boolean>;
   clearEntries: () => Promise<boolean>;
+  setAnalyticsCity: (city: string | null) => void;
 }
 
 const HydrationContext = createContext<Ctx | null>(null);
@@ -68,6 +70,20 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
+  const [analyticsCity, setCity] = useState<{ owner: string; day: string; value: string } | null>(null);
+  const [analyticsClock, setAnalyticsClock] = useState(Date.now);
+  const setAnalyticsCity = useCallback((city: string | null) => {
+    if (!userId || isDemo) return;
+    setCity(city ? { owner: userId, day: analyticsDate(Date.now()), value: city } : null);
+  }, [userId, isDemo]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setAnalyticsClock(Date.now());
+    });
+    // Only recomputes local daily buckets; identical snapshots never send requests.
+    const timer = setInterval(() => setAnalyticsClock(Date.now()), 5 * 60 * 1000);
+    return () => { subscription.remove(); clearInterval(timer); };
+  }, []);
   const dataRef = useRef<UserData>(EMPTY);
   const ownerRef = useRef<string | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -106,15 +122,13 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
     ) return;
 
     const now = Date.now();
-    const today = localDateKey(now);
+    const today = analyticsDate(now);
     const consentedAt = new Date(String(consent.enabledAt)).getTime();
-    const loggedAfterConsent = data.entries.filter(
-      (entry) => localDateKey(entry.timestamp) === today && entry.timestamp >= consentedAt,
-    );
-    const aggregateMl = loggedAfterConsent.reduce((sum, entry) => sum + entry.amountMl, 0);
+    const city = analyticsCity?.owner === userId && analyticsCity.day === today ? analyticsCity.value : null;
+    const behavior = behaviorSummary(data.entries, data.settings, targetForDay(data, now), consentedAt, now, city);
     const appVersion = Constants.expoConfig?.version ?? '1.0.0';
-    const loggedCountBucket = countBucket(loggedAfterConsent.length);
-    const goalReached = loggedAfterConsent.length > 0 && aggregateMl >= targetForDay(data, now);
+    const loggedCountBucket = countBucket(behavior.drinkCount);
+    const goalReached = behavior.drinkCount > 0 && behavior.totalMl >= behavior.targetMl;
     const snapshot = JSON.stringify([
       userId,
       today,
@@ -123,6 +137,7 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
       goalReached,
       appVersion,
       appPlatform(),
+      behavior,
     ]);
     if (lastAnalyticsSnapshot.current === snapshot) return;
     lastAnalyticsSnapshot.current = snapshot;
@@ -138,21 +153,27 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
             appVersion,
             loggedCountBucket,
             goalReached,
+            behavior,
           },
         ],
+      },
+    }, {
+      onError: () => {
+        if (lastAnalyticsSnapshot.current === snapshot) lastAnalyticsSnapshot.current = null;
       },
     });
   }, [
     analyticsConsent.data,
     data.entries,
-    data.settings.age,
-    data.settings.dailyTargetMl,
+    data.settings,
     data.stepTargets,
     isDemo,
     loadedFor,
     recordAnalyticsEvents,
     status,
     userId,
+    analyticsCity,
+    analyticsClock,
   ]);
 
   useEffect(() => {
@@ -259,8 +280,9 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
       updateSettings: (patch) =>
         commit((d) => ({ ...d, settings: { ...d.settings, ...patch, reminder: { ...d.settings.reminder, ...(patch.reminder ?? {}) } } })),
       clearEntries: () => commit((d) => ({ ...d, entries: [] })),
+      setAnalyticsCity,
     };
-  }, [data, loadedFor, userId, status, error, commit, refresh]);
+  }, [data, loadedFor, userId, status, error, commit, refresh, setAnalyticsCity]);
 
   return <HydrationContext.Provider value={value}>{children}</HydrationContext.Provider>;
 }

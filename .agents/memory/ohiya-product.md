@@ -9,11 +9,11 @@ Ohiya! is a mobile drinking tracker. The user requested opening, splash, login, 
 
 **How to apply:** Use the supplied Ohiya Figma design as the reference when implementing or extending screens.
 
-All hydration data should remain in the user's device memory. The user explicitly selected real Google login rather than a local profile without an online account.
+Detailed hydration records should remain in the user's device memory, except for explicitly approved aggregate sharing. The user explicitly selected real Google login rather than a local profile without an online account.
 
 **Why:** The original request says “Semua data disimpan dalam memory device user,” and the user chose “Login sungguhan dengan Google” when asked.
 
-**How to apply:** Treat authentication as online identity, but do not add cloud storage or synchronization for hydration records without asking. Keep local records separated by signed-in account.
+**How to apply:** Treat authentication as online identity. Keep detailed records separated by signed-in account and local; apply the limited Keluarga and analytics exceptions below, not general cloud synchronization.
 
 The user requires GPS-based city lookup and current weather, temperature, humidity, and a weather icon on the home screen, considering this important for future development.
 
@@ -62,3 +62,9 @@ Informasi panjang analitik pada Profil disembunyikan, bukan fitur analitiknya di
 **Why:** Pengguna mengklarifikasi: “Tidak dihapus tetapi hanya informasinya saja yang dihide. Jadi tetap analitik tetap berjalan.” Rencana yang disetujui mempertahankan perilaku berbasis izin.
 
 **How to apply:** Jangan menafsirkan penyederhanaan tampilan sebagai izin mengaktifkan pelacakan diam-diam atau memperluas jenis data yang dikirim.
+
+Pengguna menyetujui perluasan ringkasan analitik harian untuk dashboard bisnis: volume/target/jumlah, proporsi jenis minuman, distribusi jam WIB dan jeda dalam hari yang sama, gender, rentang umur, nama kota tanpa GPS, aktivitas, serta rutinitas olahraga.
+
+**Why:** Pengguna memilih “Perluas ringkasan harian” setelah dijelaskan bahwa pengiriman mengikuti izin analitik terbaru, bukan seluruh riwayat rinci. Revenue dan komisi riil tetap tidak tersedia sampai ada sumber pembayaran terverifikasi.
+
+**How to apply:** Minta pembaruan persetujuan saat cakupan berubah; hanya agregasikan catatan setelah izin baru. Jangan mengunggah timestamp persis, GPS, gula atau berat badan; pisahkan simulasi dari uang nyata, dan jangan membuat data historis buatan.

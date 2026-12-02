@@ -20,6 +20,8 @@ import {
   GetAdminDutaAnalyticsResponse,
   LogAdminAnalyticsExportBody,
   LogAdminAnalyticsExportResponse,
+  GetAdminBusinessAnalyticsQueryParams,
+  GetAdminBusinessAnalyticsResponse,
 } from "@workspace/api-zod";
 import { isConfiguredAdmin, configuredAdminEmails, requireOhiyaAdmin } from "../middlewares/requireOhiyaAdmin";
 import {
@@ -32,6 +34,7 @@ import {
   monthKeysBetween,
 } from "../lib/analytics-utils";
 import { directCommission, networkCommission } from "../lib/duta-rules";
+import { businessAnalytics } from "../lib/business-analytics";
 
 const router: IRouter = Router();
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -201,6 +204,17 @@ router.use("/admin/analytics", (_req, res, next) => {
   next();
 });
 router.use("/admin/analytics", requireOhiyaAdmin);
+
+router.get("/admin/analytics/business", async (req, res): Promise<void> => {
+  const parsed = GetAdminBusinessAnalyticsQueryParams.safeParse(req.query);
+  if (!parsed.success || !isValidAnalyticsRange(parsed.data.from, parsed.data.to)) {
+    res.status(400).json({ error: "Pilih rentang tanggal yang valid, maksimal 180 hari hingga hari ini." });
+    return;
+  }
+  const response = GetAdminBusinessAnalyticsResponse.parse(await businessAnalytics(parsed.data));
+  await audit(adminUserId(res), "view_business", parsed.data.from, parsed.data.to);
+  res.json(response);
+});
 
 router.get("/admin/analytics/overview", async (req, res): Promise<void> => {
   const parsed = GetAdminAnalyticsOverviewQueryParams.safeParse(req.query);
