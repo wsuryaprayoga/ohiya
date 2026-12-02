@@ -21,6 +21,7 @@ export const palette = {
   hydrationGoodStart: '#fff7c6',
   hydrationGoodEnd: '#fbe98e',
   hydrationText: '#173747',
+  hydrationTrack: '#f6f0d9',
   mist: '#eff8fe',
   mistBorder: '#d4eaf8',
   track: '#e9f1fd',

@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, interpolate, useAnimatedProps, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, interpolateColor, useAnimatedProps, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle } from 'react-native-svg';
 import { palette } from '@/constants/colors';
@@ -23,7 +23,14 @@ export function HydrationCircle({ consumedMl, targetMl }: { consumedMl: number; 
     pulse.value = withSequence(withTiming(1.035, { duration: 180 }), withTiming(1, { duration: 320 }));
   }, [ratio, progress, pulse]);
 
-  const ringProps = useAnimatedProps(() => ({ strokeDashoffset: C * (1 - progress.value) }));
+  const ringProps = useAnimatedProps(() => ({
+    strokeDashoffset: C * (1 - progress.value),
+    stroke: interpolateColor(
+      progress.value,
+      [0, 0.5, 1],
+      [palette.hydrationLowEnd, palette.hydrationMidEnd, palette.hydrationGoodEnd],
+    ),
+  }));
   const innerStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
   const lowGradientStyle = useAnimatedStyle(() => ({
     opacity: interpolate(progress.value, [0, 0.5], [1, 0], 'clamp'),
@@ -38,12 +45,12 @@ export function HydrationCircle({ consumedMl, targetMl }: { consumedMl: number; 
   return (
     <View style={styles.wrap} accessibilityLabel={`${pct} persen dari target harian`}>
       <Svg width={SIZE} height={SIZE} pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ringLayer]}>
-        <Circle cx={128} cy={128} r={R} stroke={palette.mist} strokeWidth={5} fill="none" />
+        <Circle cx={128} cy={128} r={R} stroke={palette.hydrationTrack} strokeWidth={5} fill="none" />
         <AnimatedCircle
           cx={128}
           cy={128}
           r={R}
-          stroke={palette.blueBright}
+          stroke={palette.hydrationLowEnd}
           strokeWidth={5}
           fill="none"
           strokeLinecap="round"
