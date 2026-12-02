@@ -1,5 +1,6 @@
-export type DrinkType = 'water' | 'coffee' | 'tea' | 'milk' | 'soda';
+import { akgWaterReference } from './hydration-knowledge';
 
+export type DrinkType = 'water' | 'coffee' | 'tea' | 'milk' | 'soda';
 export type SugarLevel = 'none' | 'less' | 'normal';
 
 export interface HydrationEntry {
@@ -46,6 +47,7 @@ export type ExerciseFrequency = 'tidak-pernah' | 'jarang' | 'rutin';
 export interface Settings {
   displayName: string;
   dailyTargetMl: number;
+  targetMode: 'akg' | 'custom';
   weightKg: number | null;
   weightUnit: WeightUnit;
   gender: Gender | null;
@@ -86,10 +88,8 @@ export function hydrationStatusMessage(status: HydrationStatus) {
   return 'Minuman tercatat masih di bawah separuh target pilihanmu.';
 }
 
-/** Date-aware target: accepted step bonus for that day keeps the base it was accepted on. */
-export function targetForDay(data: Pick<UserData, 'settings' | 'stepTargets'>, t: number) {
-  const d = data.stepTargets[dateKey(t)];
-  if (d && d.status === 'accepted') return Math.min(TARGET_MAX, d.baseMl + d.bonusMl);
+/** Target follows the AKG baseline or an explicit manual override. */
+export function targetForDay(data: Pick<UserData, 'settings' | 'stepTargets'>, _t: number) {
   return data.settings.dailyTargetMl;
 }
 
@@ -102,6 +102,7 @@ export const AMOUNT_MAX = 2000;
 export const DEFAULT_SETTINGS: Settings = {
   displayName: '',
   dailyTargetMl: 2500,
+  targetMode: 'akg',
   weightKg: null,
   weightUnit: 'kg',
   gender: null,
@@ -251,6 +252,13 @@ export function sanitizeData(raw: unknown): UserData {
     }
   }
   const s = (obj.settings ?? {}) as Partial<Settings>;
+  const gender = s.gender === 'laki-laki' || s.gender === 'perempuan' ? s.gender : null;
+  const age = Number.isInteger(s.age) && s.age! >= 5 && s.age! <= 70 ? s.age! : null;
+  const reference = akgWaterReference(age, gender);
+  const targetMode = s.targetMode === 'custom' ? 'custom' : 'akg';
+  const savedTarget = typeof s.dailyTargetMl === 'number' && Number.isFinite(s.dailyTargetMl)
+    ? Math.min(TARGET_MAX, Math.max(TARGET_MIN, Math.round(s.dailyTargetMl)))
+    : DEFAULT_SETTINGS.dailyTargetMl;
   return {
     version: 1,
     entries,
@@ -258,8 +266,10 @@ export function sanitizeData(raw: unknown): UserData {
     settings: {
       ...DEFAULT_SETTINGS,
       ...s,
-      gender: s.gender === 'laki-laki' || s.gender === 'perempuan' ? s.gender : null,
-      age: Number.isInteger(s.age) && s.age! >= 5 && s.age! <= 70 ? s.age! : null,
+      gender,
+      age,
+      targetMode,
+      dailyTargetMl: targetMode === 'akg' && reference ? reference.ml : savedTarget,
       weightUnit: s.weightUnit === 'lbs' ? 'lbs' : 'kg',
       exerciseFrequency: ['tidak-pernah', 'jarang', 'rutin'].includes(s.exerciseFrequency ?? '') ? s.exerciseFrequency! : null,
       reminder: { ...DEFAULT_SETTINGS.reminder, ...(s.reminder ?? {}) },

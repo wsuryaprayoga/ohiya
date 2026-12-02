@@ -167,7 +167,7 @@ test('old local records and settings survive the body profile extension', () => 
 
 test('new body fields survive serialization and reject unsupported choices', () => {
   const settings = { gender: 'perempuan', age: 5, weightUnit: 'lbs', exerciseFrequency: 'rutin', weightKg: 15.25 };
-  assert.deepEqual(hydration.sanitizeData({ settings }).settings, { ...hydration.DEFAULT_SETTINGS, ...settings });
+  assert.deepEqual(hydration.sanitizeData({ settings }).settings, { ...hydration.DEFAULT_SETTINGS, ...settings, dailyTargetMl: 1450, targetMode: 'akg' });
   for (const age of [5, 70]) assert.equal(hydration.sanitizeData({ settings: { age } }).settings.age, age);
   for (const age of [4, 71, 20.5, '25', null]) assert.equal(hydration.sanitizeData({ settings: { age } }).settings.age, null);
   const invalid = hydration.sanitizeData({ settings: { gender: 'unknown', exerciseFrequency: 'daily', weightUnit: 'stone' } }).settings;
@@ -274,7 +274,7 @@ test('sugar: water clears, unknown legacy stays unknown, valid levels round-trip
   assert.deepEqual(hydration.sanitizeData(JSON.parse(JSON.stringify(r))).entries, r.entries);
 });
 
-test('date-aware targets: accepted bonus only on its day, dismissed ignored, invalid dropped', () => {
+test('legacy step decisions stay stored but never modify the AKG or manual daily target', () => {
   const day = date(2026, 3, 10);
   const data = hydration.sanitizeData({ settings: { dailyTargetMl: 2500 }, stepTargets: {
     [hydration.dateKey(day)]: { status: 'accepted', bonusMl: 300, baseMl: 2000, steps: 6500, decidedAt: 1 },
@@ -282,7 +282,7 @@ test('date-aware targets: accepted bonus only on its day, dismissed ignored, inv
     bad: { status: 'accepted', bonusMl: 300, baseMl: 2000 },
     '2026-03-01': { status: 'accepted', bonusMl: 9000, baseMl: 2000 },
   } });
-  assert.equal(hydration.targetForDay(data, day), 2300);
+  assert.equal(hydration.targetForDay(data, day), 2500);
   assert.equal(hydration.targetForDay(data, day + 86400000), 2500);
   assert.equal(Object.keys(data.stepTargets).length, 2);
 });
@@ -428,13 +428,35 @@ test('demo finance reconciles to Rp22.000 and simulates withdrawals idempotently
   assert.equal(finance.maskAccount('4321'), '•••• 4321');
 });
 
-test('existing user-accepted step target history survives the new knowledge rules', () => {
+test('legacy user-accepted step decisions remain stored but stop changing target values', () => {
   const next = { status: 'accepted', bonusMl: 200, baseMl: 2500, steps: 4000, decidedAt: 1, suppressed: true };
   const day = date(2026, 4, 1);
   const data = hydration.sanitizeData(JSON.parse(JSON.stringify({ stepTargets: { [hydration.dateKey(day)]: next } })));
   assert.equal(data.stepTargets[hydration.dateKey(day)].suppressed, true);
-  assert.equal(hydration.targetForDay(data, day), 2700);
+  assert.equal(hydration.targetForDay(data, day), 2500);
   assert.equal(hydration.targetForDay(data, day + 86400000), data.settings.dailyTargetMl);
+});
+
+test('AKG target migration replaces eligible old targets and preserves explicit manual overrides', () => {
+  const migrated = hydration.sanitizeData({ settings: { age: 30, gender: 'perempuan', dailyTargetMl: 3000 } });
+  assert.equal(migrated.settings.dailyTargetMl, 2350);
+  assert.equal(migrated.settings.targetMode, 'akg');
+  const updated = knowledge.applyAkgTargetSettings(migrated.settings, { age: 70 });
+  assert.equal(updated.dailyTargetMl, 1550);
+  assert.equal(updated.targetMode, 'akg');
+  const manual = knowledge.applyAkgTargetSettings(updated, { dailyTargetMl: 2000 });
+  assert.equal(manual.dailyTargetMl, 2000);
+  assert.equal(manual.targetMode, 'custom');
+  assert.equal(knowledge.applyAkgTargetSettings(manual, { age: 60 }).dailyTargetMl, 2000);
+  const reset = knowledge.applyAkgTargetSettings(manual, { targetMode: 'akg' });
+  assert.equal(reset.dailyTargetMl, 1550);
+  assert.equal(reset.targetMode, 'akg');
+  const missingGender = knowledge.applyAkgTargetSettings(reset, { gender: null });
+  assert.equal(missingGender.dailyTargetMl, 1550);
+  assert.equal(missingGender.targetMode, 'custom');
+  const child = hydration.sanitizeData({ settings: { age: 9, dailyTargetMl: 2500 } });
+  assert.equal(child.settings.dailyTargetMl, 1650);
+  assert.equal(child.settings.targetMode, 'akg');
 });
 
 test('AKG maps every exact age boundary to total water, never a beverage target', () => {

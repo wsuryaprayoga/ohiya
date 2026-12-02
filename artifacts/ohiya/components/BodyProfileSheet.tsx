@@ -3,7 +3,6 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import { fonts, palette } from '@/constants/colors';
 import { ActivityLevel, ExerciseFrequency, Gender, Settings, WeightUnit } from '@/lib/hydration';
-import { WaterReference } from './WaterReference';
 import { formatWeight, isValidWeightKg, weightFromKg, weightToKg } from '@/lib/body-profile';
 import { Press, PrimaryButton, Sheet, T } from '@/components/ui';
 import { Dropdown, Option } from '@/components/Dropdown';
@@ -92,8 +91,7 @@ export function BodyProfileSheet({ visible, settings, onClose, onSave }: {
           <Dropdown testID="activity" label="Tingkat aktivitas" value={activity} options={ACTIVITIES} onChange={setActivity} />
           <Dropdown testID="exercise" label="Frekuensi olahraga" value={exercise} options={EXERCISE} onChange={setExercise} placeholder="Pilih frekuensi" />
 
-          <WaterReference age={age} gender={gender} />
-          <T style={[st.hint, { marginTop: 12 }]}>Menyimpan profil tidak mengubah target minumanmu. Untuk anak, tentukan target bersama orang tua atau tenaga kesehatan.</T>
+          <T style={[st.hint, { marginTop: 12 }]}>Target yang mengikuti AKG akan menyesuaikan saat usia atau jenis kelamin berubah. Target yang diubah manual tetap dipertahankan.</T>
           <PrimaryButton label={saving ? 'Menyimpan...' : 'Simpan profil'} disabled={invalid || saving} onPress={submit} style={{ marginTop: 12 }} />
         </KeyboardAwareScrollViewCompat>
     </Sheet>

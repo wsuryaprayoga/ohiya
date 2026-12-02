@@ -11,6 +11,7 @@ import {
 } from '@workspace/api-client-react';
 import { ANALYTICS_NOTICE_VERSION } from '@workspace/api-zod';
 import { analyticsDate, behaviorSummary } from '@/lib/analytics-summary';
+import { applyAkgTargetSettings } from '@/lib/hydration-knowledge';
 import {
   DrinkType, HydrationEntry, makeId, normalizeEntry, sanitizeData, Settings, StepTargetDecision, SugarLevel, targetForDay, UserData,
 } from '@/lib/hydration';
@@ -189,9 +190,12 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     setStatus('loading');
     AsyncStorage.getItem(keyFor(userId))
-      .then((raw) => {
+      .then(async (raw) => {
         if (cancelled) return;
         const parsed = sanitizeData(raw ? JSON.parse(raw) : null);
+        const normalized = JSON.stringify(parsed);
+        if (raw && raw !== normalized) await AsyncStorage.setItem(keyFor(userId), normalized);
+        if (cancelled) return;
         dataRef.current = parsed;
         ownerRef.current = userId;
         setData(parsed);
@@ -246,6 +250,9 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
       const raw = await AsyncStorage.getItem(keyFor(owner));
       if (ownerRef.current !== owner) return;
       const next = sanitizeData(raw ? JSON.parse(raw) : null);
+      const normalized = JSON.stringify(next);
+      if (raw && raw !== normalized) await AsyncStorage.setItem(keyFor(owner), normalized);
+      if (ownerRef.current !== owner) return;
       dataRef.current = next;
       setData(next);
       setLoadedFor(owner);
@@ -275,8 +282,7 @@ export function HydrationProvider({ children }: { children: React.ReactNode }) {
       // Patch with `sugar: undefined` to clear; switching to water always clears.
       updateEntry: (id, patch) => commit((d) => ({ ...d, entries: d.entries.map((e) => (e.id === id ? normalizeEntry({ ...e, ...patch }) : e)) })),
       deleteEntry: (id) => commit((d) => ({ ...d, entries: d.entries.filter((e) => e.id !== id) })),
-      updateSettings: (patch) =>
-        commit((d) => ({ ...d, settings: { ...d.settings, ...patch, reminder: { ...d.settings.reminder, ...(patch.reminder ?? {}) } } })),
+      updateSettings: (patch) => commit((d) => ({ ...d, settings: applyAkgTargetSettings(d.settings, patch) })),
       clearEntries: () => commit((d) => ({ ...d, entries: [] })),
       setAnalyticsCity,
     };

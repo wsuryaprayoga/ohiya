@@ -27,7 +27,7 @@ import {
 } from '@/components/ui';
 import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
 import { BodyProfileSheet, bodySummary } from '@/components/BodyProfileSheet';
-import { WaterReference } from '@/components/WaterReference';
+import { akgWaterReference } from '@/lib/hydration-knowledge';
 
 type Info = { title: string; message: string } | null;
 type SheetKind = null | 'body' | 'reminder' | 'family-username';
@@ -128,6 +128,7 @@ export default function Profile() {
   const totalMl = useMemo(() => entries.reduce((s, e) => s + e.amountMl, 0), [entries]);
   const met = useMemo(() => daysTargetMet(entries, (t) => targetForDay({ settings, stepTargets }, t)), [entries, settings, stepTargets]);
   const best = useMemo(() => bestStreak(entries, (t) => targetForDay({ settings, stepTargets }, t)), [entries, settings, stepTargets]);
+  const targetReference = akgWaterReference(settings.age, settings.gender);
 
   const topPad = Math.max(insets.top, Platform.OS === 'web' ? 67 : 0) + 12;
   if (status !== 'ready' && status !== 'error') return <View style={[styles.root, { paddingTop: topPad }]}><LoadingScreen /></View>;
@@ -257,31 +258,37 @@ export default function Profile() {
           />
         </View>
 
-        <T w="medium" style={styles.h2}>Target minuman pilihanmu</T>
+        <T w="medium" style={styles.h2}>Target pencatatan harian</T>
         <View style={styles.goal}>
           <View style={{ flexDirection: 'row' }}>
-            <T w="medium" style={{ flex: 1, fontSize: 13, color: palette.ink }}>Target pencatatan harian</T>
+            <T w="medium" style={{ flex: 1, fontSize: 13, color: palette.ink }}>Target harian</T>
             <Press testID="adjust-body" haptics="light" onPress={() => setSheet('body')}>
-              <T w="medium" style={{ fontSize: 12, color: palette.blue }}>Sesuaikan</T>
+              <T w="medium" style={{ fontSize: 12, color: palette.blue }}>Profil tubuh</T>
             </Press>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 10 }}>
-            <Press testID="target-minus" haptics="select" disabled={settings.dailyTargetMl <= TARGET_MIN} onPress={() => updateSettings({ dailyTargetMl: Math.max(TARGET_MIN, settings.dailyTargetMl - TARGET_STEP) })} style={[styles.stepBtn, { backgroundColor: palette.white }]}>
+            <Press testID="target-minus" haptics="select" disabled={settings.dailyTargetMl <= TARGET_MIN} onPress={() => updateSettings({ dailyTargetMl: Math.max(TARGET_MIN, settings.dailyTargetMl - TARGET_STEP), targetMode: 'custom' })} style={[styles.stepBtn, { backgroundColor: palette.white }]}>
               <Icon src={ICONS.minus} size={18} />
             </Press>
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 6 }}>
               <T w="medium" style={{ fontSize: 30, color: palette.blue }}>{fmtLiters(settings.dailyTargetMl)}</T>
               <T style={{ fontSize: 13, color: palette.gray }}>L / hari</T>
             </View>
-            <Press testID="target-plus" haptics="select" disabled={settings.dailyTargetMl >= TARGET_MAX} onPress={() => updateSettings({ dailyTargetMl: Math.min(TARGET_MAX, settings.dailyTargetMl + TARGET_STEP) })} style={styles.stepBtn}>
+            <Press testID="target-plus" haptics="select" disabled={settings.dailyTargetMl >= TARGET_MAX} onPress={() => updateSettings({ dailyTargetMl: Math.min(TARGET_MAX, settings.dailyTargetMl + TARGET_STEP), targetMode: 'custom' })} style={styles.stepBtn}>
               <Icon src={ICONS.plus} size={18} />
             </Press>
           </View>
-          <T style={{ fontSize: 11, color: palette.gray }}>
-            Pengaturan pilihanmu, bukan AKG atau ukuran status hidrasi. Rentang {fmtLiters(TARGET_MIN)}–{fmtLiters(TARGET_MAX)} L adalah batas pengaturan aplikasi, bukan anjuran medis. Ikuti pembatasan dari tenaga kesehatan; pengingat bisa dimatikan.
-          </T>
+          {!targetReference ? (
+            <T style={{ fontSize: 11, lineHeight: 16, color: palette.gray }}>
+              Lengkapi usia dan jenis kelamin pada Profil tubuh untuk menentukan nilai AKG.
+            </T>
+          ) : null}
+          {targetReference && settings.targetMode === 'custom' ? (
+            <Press testID="use-akg-target" haptics="light" onPress={() => void updateSettings({ dailyTargetMl: targetReference.ml, targetMode: 'akg' })}>
+              <T w="medium" style={{ fontSize: 11, color: palette.blue }}>Gunakan acuan AKG</T>
+            </Press>
+          ) : null}
         </View>
-        <WaterReference age={settings.age} gender={settings.gender} />
         <View style={[styles.card, { marginTop: 12 }]}>
           <Row
             testID="body-profile"

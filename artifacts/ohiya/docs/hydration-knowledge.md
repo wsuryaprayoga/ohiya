@@ -3,6 +3,10 @@
 Product source: **Ohiya Hydration Knowledge Base — Tahap 1 & 2**, supplied by the
 product owner, version 1.0, 2 December 2026. The product owner approved it as the
 replacement for the previous weight/activity formula and step-to-volume rules.
+After reviewing the distinction in the source document, the product owner
+explicitly chose to use the age/sex AKG value as the app's single tracking
+target and to replace existing targets when an age/sex reference is available.
+This is a product decision; it does not change what the AKG measures.
 
 ## Distinct metrics
 
@@ -10,8 +14,18 @@ replacement for the previous weight/activity formula and step-to-volume rules.
   from the supplied knowledge document's reference to Permenkes RI 28/2019.
   The application does not claim to have independently revalidated the
   regulation's current status.
-- **Beverage target:** a user/product setting. Do not copy an AKG value into it,
-  derive it from weight/activity, or silently replace it when saving a profile.
+- **Tracking target:** by explicit product-owner decision, this starts at the
+  matching AKG value when the profile has enough data. Eligible legacy targets
+  migrate to that value. Saving an AKG-following profile updates it; if age or
+  sex is insufficient, retain its current value and ask for profile data.
+- **Manual override:** +/- changes the target to a custom value. It remains
+  custom when profile fields change until the user selects “Gunakan acuan AKG”.
+- **Important limitation:** the AKG value covers water from foods and all
+  beverages, while Ohiya records beverages only. Display the source/age band,
+  do not call the beverage log a measurement of total water or hydration status,
+  and preserve manual adjustment for individual clinician guidance.
+- Do not derive targets from weight, activity, steps, weather, exercise
+  frequency, pregnancy/lactation additions, or unvalidated coefficients.
 - **Recorded beverages:** observed log entries, not measured total water intake,
   hydration status, sweat loss, or fluid needs. Missing logs are unknown intake.
 
@@ -39,14 +53,14 @@ Do not infer sleep, missing drinks, grams of sugar, or a clinical diagnosis.
 
 Do not encourage rapid catch-up drinking or automatic increases, especially for
 fluid restrictions or special conditions. Generic AKG pregnancy/lactation
-additions are not applied to beverage targets. Follow health-professional
-guidance. Users can retain a manual target and disable reminders; do not collect
+additions are not applied automatically. Follow health-professional guidance.
+Users can retain a manual target and disable reminders; do not collect
 unnecessary diagnoses.
 
-Older target adjustments already explicitly accepted by users stay attached to
-their original dates so charts, achievements and shared summaries do not change
-retroactively. There is no UI or context action to create new step-derived
-adjustments. No drink history is deleted or uploaded by this change.
+Legacy accepted step-target decisions remain stored for compatibility, but are
+no longer applied to the target. Steps never add ml. This can change target-based
+historical summaries; drink timestamps, types, amounts, and history are not
+deleted or uploaded by this change.
 
 The existing user-scheduled reminder system remains in place. The source
 document's optional exercise-session tracking, snooze/quiet-hours extensions,

@@ -1,6 +1,9 @@
+import type { Settings } from './hydration';
+
 /**
  * Product knowledge supplied in Ohiya Hydration Knowledge Base v1.0 (2026-12-02).
- * Regulatory references are NOT beverage targets or clinical hydration assessments.
+ * AKG values are total-water references. The app's mapping them to the tracking
+ * target is a separate, explicit product-owner decision, not a clinical claim.
  */
 export const HYDRATION_KNOWLEDGE = {
   version: '1.0',
@@ -53,6 +56,23 @@ export function akgWaterReference(ageYears: number | null, gender: 'laki-laki' |
     unit: HYDRATION_KNOWLEDGE.unit,
     sourceId: HYDRATION_KNOWLEDGE.sourceId,
   };
+}
+
+export function applyAkgTargetSettings(current: Settings, patch: Partial<Settings>): Settings {
+  const settings = { ...current, ...patch, reminder: { ...current.reminder, ...(patch.reminder ?? {}) } };
+  const profileChanged = patch.age !== undefined || patch.gender !== undefined;
+  if (patch.targetMode === 'akg') {
+    const reference = akgWaterReference(settings.age, settings.gender);
+    if (reference) settings.dailyTargetMl = reference.ml;
+    else settings.targetMode = 'custom';
+  } else if (patch.dailyTargetMl !== undefined) {
+    settings.targetMode = 'custom';
+  } else if (profileChanged && current.targetMode === 'akg') {
+    const reference = akgWaterReference(settings.age, settings.gender);
+    if (reference) settings.dailyTargetMl = reference.ml;
+    else settings.targetMode = 'custom';
+  }
+  return settings;
 }
 
 export function walkingContext(steps: number | null) {
