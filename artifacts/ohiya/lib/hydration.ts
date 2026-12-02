@@ -83,7 +83,7 @@ export function hydrationStatus(consumedMl: number, targetMl: number): Hydration
 }
 
 export function hydrationStatusMessage(status: HydrationStatus) {
-  if (status === 'good') return 'Target minuman tercatat tercapai. Pertahankan kebiasaan mencatat!';
+  if (status === 'good') return 'Target harian tercapai. Pertahankan!';
   if (status === 'mid') return 'Minuman tercatat sudah mencapai separuh target pilihanmu.';
   return 'Minuman tercatat masih di bawah separuh target pilihanmu.';
 }

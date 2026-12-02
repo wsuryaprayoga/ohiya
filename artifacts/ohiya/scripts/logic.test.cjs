@@ -77,7 +77,7 @@ test('home hydration message and urine-inspired color state follow daily target 
   assert.equal(hydration.hydrationStatus(2600, 2000), 'good');
   assert.match(hydration.hydrationStatusMessage('low'), /Minuman tercatat/);
   assert.match(hydration.hydrationStatusMessage('mid'), /target pilihanmu/);
-  assert.match(hydration.hydrationStatusMessage('good'), /Target minuman tercatat/);
+  assert.equal(hydration.hydrationStatusMessage('good'), 'Target harian tercapai. Pertahankan!');
 });
 test('Duta totals use only the selected 3, 6 or 12 chart months, including empty data', () => {
   const chart = Array.from({ length: 12 }, (_, i) => ({ recruits: i + 1, network: i * 2 }));
