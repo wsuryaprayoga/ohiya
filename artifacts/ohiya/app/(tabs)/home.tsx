@@ -138,9 +138,6 @@ export default function Home() {
           <HydrationCircle consumedMl={consumed} targetMl={todayTarget} />
         </View>
         <T style={styles.remaining}>{hydrationMessage}</T>
-        <T style={{ textAlign: 'center', fontSize: 10, lineHeight: 14, color: palette.gray, marginTop: 4 }}>
-          Berdasarkan minuman yang dicatat, bukan pengukuran urine atau status hidrasi.
-        </T>
 
         <View style={styles.infoRow}>
           <View style={styles.infoBox}>

@@ -9,7 +9,7 @@ import { formatDateRange, periodStart, shiftPeriod } from '@/lib/periods';
 import { DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, StorageBanner, T } from '@/components/ui';
 import { PullToRefreshControl, usePullToRefresh } from '@/components/PullToRefresh';
 import { useSteps } from '@/context/StepsContext';
-import { walkingContext, HYDRATION_KNOWLEDGE } from '@/lib/hydration-knowledge';
+import { walkingContext } from '@/lib/hydration-knowledge';
 
 export function InsightsView({ header }: { header?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
@@ -73,9 +73,6 @@ export function InsightsView({ header }: { header?: React.ReactNode }) {
               {hasData ? 'Belum ada catatan periode sebelumnya yang sebanding.' : 'Progres muncul setelah kamu mencatat minum minggu ini.'}
             </T>
           )}
-          <T style={{ fontSize: 11, color: palette.gray, marginTop: 6 }}>
-            {w.recordedDays}/{w.daysElapsed} hari memiliki catatan. Hari kosong bukan konsumsi nol; angka ini bukan skor kesehatan atau status hidrasi.
-          </T>
         </View>
 
         <View style={styles.row2}>
@@ -85,7 +82,6 @@ export function InsightsView({ header }: { header?: React.ReactNode }) {
               <T w="semibold" style={{ color: palette.white, fontSize: 32 }}>{hasData ? fmtMl(w.avgDaily) : '—'}</T>
               <T w="medium" style={{ color: palette.paleBlue, fontSize: 13 }}>ml / hari</T>
             </View>
-            <T style={{ color: palette.paleBlue, fontSize: 12, marginTop: 4 }}>Target pilihanmu rata-rata {fmtMl(w.avgTarget)} ml pada hari tercatat</T>
             <View style={{ flex: 1 }} />
             <View style={styles.trackDark}>
               <View style={[styles.fillWhite, { width: `${Math.min(100, pctTarget)}%` }]} />
@@ -215,9 +211,6 @@ export function InsightsView({ header }: { header?: React.ReactNode }) {
             <T style={[styles.cardSub, { marginTop: 8 }]}>Komposisi muncul setelah ada catatan minggu ini.</T>
           )}
         </View>
-        <T style={{ fontSize: 11, lineHeight: 16, color: palette.gray, marginTop: 12 }}>
-          Berdasarkan catatanmu · Ohiya Knowledge {HYDRATION_KNOWLEDGE.version}. {HYDRATION_KNOWLEDGE.safety}
-        </T>
 
         <T w="medium" style={{ fontSize: 15, color: palette.navy, marginTop: 20, marginBottom: 10 }}>Rekomendasi</T>
         {w.recommendations.length ? (

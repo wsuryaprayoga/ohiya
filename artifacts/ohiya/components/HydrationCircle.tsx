@@ -43,7 +43,7 @@ export function HydrationCircle({ consumedMl, targetMl }: { consumedMl: number; 
   }));
 
   return (
-    <View style={styles.wrap} accessibilityLabel={`${pct} persen dari target minuman pilihanmu; bukan pengukuran status hidrasi`}>
+    <View style={styles.wrap} accessibilityLabel={`${pct} persen target minuman pilihanmu`}>
       <Svg width={SIZE} height={SIZE} pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ringLayer]}>
         <Circle cx={128} cy={128} r={R} stroke={palette.hydrationTrack} strokeWidth={5} fill="none" />
         <AnimatedCircle
