@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { Press } from '@/components/ui';
 import { achievements, type AchievementStats } from '@/lib/achievements';
@@ -23,7 +23,12 @@ export function AchievementBadges({ stats, isDemo, onDetails }: {
   onDetails: (info: { title: string; message: string }) => void;
 }) {
   return (
-    <View style={styles.grid}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.carousel}
+      accessibilityLabel="Daftar badge achievement"
+    >
       {achievements(stats).map((badge, index) => (
         <Press
           key={badge.id}
@@ -49,12 +54,12 @@ export function AchievementBadges({ stats, isDemo, onDetails }: {
           />
         </Press>
       ))}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-start', rowGap: 10 },
-  item: { width: '33.333%', alignItems: 'center', justifyContent: 'center' },
-  image: { width: '100%', aspectRatio: 340 / 410 },
+  carousel: { alignItems: 'center', gap: 8, paddingRight: 12 },
+  item: { width: 76, alignItems: 'center', justifyContent: 'center' },
+  image: { width: 68, height: 82, aspectRatio: 340 / 410 },
 });
