@@ -474,6 +474,30 @@ test('weekly insights disclose missing days instead of treating missing logs as 
   assert.deepEqual(empty.recommendations, []);
 });
 
+test('weekly average drink gap uses same-day pairs and reports the most common clock window', () => {
+  const insights = require(path.join(output, 'insights.js'));
+  const monday = date(2026, 4, 6);
+  const at = (dayOffset, hour, minute = 0) => monday + dayOffset * 86400000 - 12 * 3600000 + hour * 3600000 + minute * 60000;
+  const entries = [
+    [0, 8, 15], [0, 10, 45],
+    [1, 9, 0], [1, 12, 0],
+    [2, 8, 45], [2, 10, 15],
+    [3, 23, 0], [4, 0, 30],
+  ].map(([day, hour, minute], i) => ({
+    id: String(i), drinkType: 'water', amountMl: 200,
+    timestamp: at(day, hour, minute),
+  }));
+  const week = insights.weeklyInsight(entries, 2500, 1, monday);
+  assert.equal(week.gapCount, 3, 'ignore pairs that cross local midnight');
+  assert.equal(week.avgGapHours, 7 / 3);
+  assert.deepEqual(week.commonGapWindow, { fromHour: 8, toHour: 10, count: 2 });
+
+  const oneEntry = insights.weeklyInsight([entries[0]], 2500, 1, monday);
+  assert.equal(oneEntry.avgGapHours, null);
+  assert.equal(oneEntry.commonGapWindow, null);
+  assert.equal(oneEntry.gapCount, 0);
+});
+
 test('weekly insight uses date-aware per-day targets', () => {
   const insights = require(path.join(output, 'insights.js'));
   const mon = date(2026, 3, 2);

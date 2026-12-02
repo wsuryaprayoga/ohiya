@@ -3,7 +3,7 @@ import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { palette } from '@/constants/colors';
 import { useHydration } from '@/context/HydrationContext';
-import { addDays, fmtDayMonth, fmtMl, fmtTime } from '@/lib/hydration';
+import { addDays, fmtMl } from '@/lib/hydration';
 import { BUCKETS, weeklyInsight } from '@/lib/insights';
 import { formatDateRange, periodStart, shiftPeriod } from '@/lib/periods';
 import { DrinkIcon, haptic, Icon, ICONS, LoadingScreen, Press, StorageBanner, T } from '@/components/ui';
@@ -134,25 +134,21 @@ export function InsightsView({ header }: { header?: React.ReactNode }) {
         </View>
 
         <View style={styles.card}>
-          <T w="medium" style={styles.cardLabel}>Jeda Terpanjang Antar Catatan</T>
-          <T style={styles.cardSub}>Dalam hari yang sama; waktu tidur belum diketahui. Bukan bukti tidak minum.</T>
-          {w.longestGap ? (
+          <T w="medium" style={styles.cardLabel}>Rata-rata Jeda Antar Minum</T>
+          <T style={styles.cardSub}>Berdasarkan catatan minum selama minggu yang dipilih.</T>
+          {w.avgGapHours != null && w.commonGapWindow ? (
             <>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-                <T w="semibold" style={styles.big}>{w.longestGap.hours.toFixed(1).replace('.', ',')}</T>
+                <T w="semibold" style={styles.big}>{w.avgGapHours.toFixed(1).replace('.', ',')}</T>
                 <T w="medium" style={{ fontSize: 13, color: palette.slate }}>jam</T>
               </View>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-                <T w="semibold" style={{ fontSize: 12, color: palette.ink }}>{fmtTime(w.longestGap.from)}</T>
-                <T style={{ fontSize: 11, color: palette.slate }}>{fmtDayMonth(w.longestGap.from)}</T>
-                <T w="semibold" style={{ fontSize: 12, color: palette.ink }}>{fmtTime(w.longestGap.to)}</T>
-              </View>
-              <View style={[styles.track, { marginTop: 9 }]}>
-                <View style={[styles.trackFill, { width: `${Math.min(100, (w.longestGap.hours / 12) * 100)}%` }]} />
-              </View>
+              <T w="medium" style={{ fontSize: 12, color: palette.ink, marginTop: 8 }}>
+                Paling sering: {String(w.commonGapWindow.fromHour).padStart(2, '0')}.00–{String(w.commonGapWindow.toHour).padStart(2, '0')}.00
+              </T>
+              <T style={[styles.cardSub, { marginTop: 4 }]}>{w.gapCount} jeda tercatat · rentang ini {w.commonGapWindow.count} kali</T>
             </>
           ) : (
-            <T style={[styles.cardSub, { marginTop: 8 }]}>Butuh minimal dua catatan di hari yang sama.</T>
+            <T style={[styles.cardSub, { marginTop: 8 }]}>Belum cukup catatan berurutan pada hari yang sama minggu ini.</T>
           )}
         </View>
 

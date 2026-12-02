@@ -23,7 +23,9 @@ export interface WeeklyInsight {
   avgServing: number | null;
   commonBucket: TimeBucket | null;
   bucketShare: Record<TimeBucket, number>;
-  longestGap: { hours: number; from: number; to: number } | null;
+  avgGapHours: number | null;
+  commonGapWindow: { fromHour: number; toHour: number; count: number } | null;
+  gapCount: number;
   composition: { type: DrinkType; label: string; ml: number; share: number }[];
   topDrink: { label: string; share: number; ml: number } | null;
   daysMet: number;
@@ -76,15 +78,27 @@ export function weeklyInsight(all: HydrationEntry[], targetInput: TargetInput, w
   BUCKETS.forEach((b) => (bucketShare[b] = entries.length ? bucketCount[b] / entries.length : 0));
   const commonBucket = entries.length ? BUCKETS.reduce((a, b) => (bucketCount[b] > bucketCount[a] ? b : a)) : null;
 
-  // longest gap between consecutive drinks within the same day
-  let longestGap: WeeklyInsight['longestGap'] = null;
+  // Average and common clock-time window across consecutive entries on the
+  // same local day only; overnight/sleep periods are not inferred.
+  const gaps: { hours: number; fromHour: number; toHour: number }[] = [];
   for (let i = 1; i < entries.length; i++) {
     const a = entries[i - 1].timestamp;
     const b = entries[i].timestamp;
     if (startOfDay(a) !== startOfDay(b)) continue;
     const hours = (b - a) / 3600000;
-    if (!longestGap || hours > longestGap.hours) longestGap = { hours, from: a, to: b };
+    if (hours <= 0) continue;
+    gaps.push({ hours, fromHour: new Date(a).getHours(), toHour: new Date(b).getHours() });
   }
+  const avgGapHours = gaps.length ? gaps.reduce((sum, gap) => sum + gap.hours, 0) / gaps.length : null;
+  const gapWindows = new Map<string, { fromHour: number; toHour: number; count: number }>();
+  gaps.forEach((gap) => {
+    const key = `${gap.fromHour}:${gap.toHour}`;
+    const current = gapWindows.get(key);
+    if (current) current.count++;
+    else gapWindows.set(key, { fromHour: gap.fromHour, toHour: gap.toHour, count: 1 });
+  });
+  const commonGapWindow = [...gapWindows.values()]
+    .sort((a, b) => b.count - a.count || a.fromHour - b.fromHour || a.toHour - b.toHour)[0] ?? null;
 
   const composition = DRINKS.map((d) => {
     const ml = entries.filter((e) => e.drinkType === d.type).reduce((s, e) => s + e.amountMl, 0);
@@ -105,15 +119,12 @@ export function weeklyInsight(all: HydrationEntry[], targetInput: TargetInput, w
   const recs: string[] = [];
   if (entries.length) {
     recs.push(`Berdasarkan ${recordedDays} dari ${daysElapsed} hari yang memiliki catatan, rata-rata minuman tercatat ${fmtLiters(avgDaily)} L. Hari tanpa catatan tidak berarti tidak minum.`);
-    if (longestGap && longestGap.hours >= 3) {
-      recs.push(`Jeda antardua catatan dalam hari yang sama mencapai ${longestGap.hours.toFixed(1).replace('.', ',')} jam. Cek apakah ada minuman yang belum dicatat; jeda ini belum memperhitungkan waktu tidur.`);
-    }
     if (bucketShare.Pagi < 0.15) recs.push('Catatan pagi relatif sedikit. Jika sesuai rutinitasmu, atur pengingat dalam jam terjaga; jangan mengejar volume sekaligus.');
     const water = composition.find((c) => c.type === 'water');
     if (water && water.share < 0.6) recs.push(`Air putih mencakup ${Math.round(water.share * 100)}% minuman yang dicatat. Proporsi ini menggambarkan catatanmu, bukan penilaian kecukupan cairan.`);
   }
   return {
     from, to, entries, score, prevScore, avgDaily, daysElapsed, recordedDays, prevRecordedDays, avgServing, commonBucket, bucketShare,
-    longestGap, composition, topDrink, daysMet, avgTarget: target, recommendations: recs.slice(0, 3),
+    avgGapHours, commonGapWindow, gapCount: gaps.length, composition, topDrink, daysMet, avgTarget: target, recommendations: recs.slice(0, 3),
   };
 }
