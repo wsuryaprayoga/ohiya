@@ -173,16 +173,16 @@ export function InsightsView({ header }: { header?: React.ReactNode }) {
           </View>
         </View>
 
-        {isCurrent ? (
+        {isCurrent && steps.steps != null ? (
           <View testID="walking-insight" style={styles.card}>
             <T w="medium" style={styles.cardLabel}>Konteks aktivitas hari ini</T>
             <T w="medium" style={{ fontSize: 15, color: palette.navy, marginTop: 8 }}>{walking.title}</T>
             <T style={styles.cardSub}>
-              {steps.steps == null ? 'Data langkah belum tersedia.' : `${steps.steps.toLocaleString('id-ID')} langkah · kelompok ${walking.band}`}
+              {steps.steps.toLocaleString('id-ID')} langkah · kelompok {walking.band}
             </T>
             <T style={[styles.cardSub, { marginTop: 8 }]}>{walking.message}</T>
             <T style={[styles.cardSub, { marginTop: 8 }]}>
-              Sumber: sensor langkah perangkat{steps.steps == null ? ' belum aktif/tersedia' : steps.foregroundOnly ? ', hanya saat aplikasi terbuka' : ', sesuai dukungan perangkat'}. Kelompok aktivitas adalah aturan produk, bukan klasifikasi medis.
+              Sumber: sensor langkah perangkat{steps.foregroundOnly ? ', hanya saat aplikasi terbuka' : ', sesuai dukungan perangkat'}. Kelompok aktivitas adalah aturan produk, bukan klasifikasi medis.
             </T>
             {settings.exerciseFrequency ? <T style={[styles.cardSub, { marginTop: 8 }]}>
               Rutinitas olahraga pilihanmu: {settings.exerciseFrequency === 'rutin' ? 'rutin (≥3 sesi/minggu)' : settings.exerciseFrequency === 'jarang' ? 'jarang (<3 sesi/minggu)' : 'tidak pernah'}. Ini bukan catatan sesi atau ukuran kehilangan cairan.
