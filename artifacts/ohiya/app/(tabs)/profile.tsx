@@ -218,7 +218,6 @@ export default function Profile() {
             </View>
             <T w="light" style={{ fontSize: 12, color: palette.paleBlue }}>{entries.length} catatan - rekor {best} hari beruntun</T>
           </View>
-          <Icon src={require('@/assets/figma/profile-imgVector.svg')} w={38} h={45} />
         </View>
 
         <T w="medium" style={styles.h2}>Achievement</T>

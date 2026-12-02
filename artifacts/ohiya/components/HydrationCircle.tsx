@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, useAnimatedProps, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle } from 'react-native-svg';
 import { palette } from '@/constants/colors';
@@ -25,6 +25,15 @@ export function HydrationCircle({ consumedMl, targetMl }: { consumedMl: number; 
 
   const ringProps = useAnimatedProps(() => ({ strokeDashoffset: C * (1 - progress.value) }));
   const innerStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
+  const lowGradientStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.value, [0, 0.5], [1, 0], 'clamp'),
+  }));
+  const midGradientStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.value, [0, 0.5, 1], [0, 1, 0], 'clamp'),
+  }));
+  const goodGradientStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.value, [0.5, 1], [0, 1], 'clamp'),
+  }));
 
   return (
     <View style={styles.wrap} accessibilityLabel={`${pct} persen dari target harian`}>
@@ -44,13 +53,15 @@ export function HydrationCircle({ consumedMl, targetMl }: { consumedMl: number; 
         />
       </Svg>
       <Animated.View style={[styles.inner, innerStyle]}>
-        <LinearGradient
-          colors={[palette.cyan, palette.cobalt]}
-          start={{ x: 1, y: 0 }}
-          end={{ x: 0.23, y: 0.87 }}
-          pointerEvents="none"
-          style={styles.gradient}
-        />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, lowGradientStyle]}>
+          <LinearGradient colors={[palette.hydrationLowStart, palette.hydrationLowEnd]} start={{ x: 1, y: 0 }} end={{ x: 0.23, y: 0.87 }} style={styles.gradient} />
+        </Animated.View>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, midGradientStyle]}>
+          <LinearGradient colors={[palette.hydrationMidStart, palette.hydrationMidEnd]} start={{ x: 1, y: 0 }} end={{ x: 0.23, y: 0.87 }} style={styles.gradient} />
+        </Animated.View>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, goodGradientStyle]}>
+          <LinearGradient colors={[palette.hydrationGoodStart, palette.hydrationGoodEnd]} start={{ x: 1, y: 0 }} end={{ x: 0.23, y: 0.87 }} style={styles.gradient} />
+        </Animated.View>
         <T w="light" style={styles.small}>
           {fmtLiters(consumedMl)}
           <T w="light" style={styles.unit}>L</T>
@@ -70,7 +81,7 @@ const styles = StyleSheet.create({
   ringLayer: { zIndex: 0 },
   inner: { width: 232, height: 232, alignItems: 'center', justifyContent: 'center', position: 'relative', zIndex: 1 },
   gradient: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 116, zIndex: 0 },
-  small: { color: palette.white, fontSize: 24, position: 'relative', zIndex: 1 },
-  unit: { color: palette.white, fontSize: 13 },
-  pct: { color: palette.white, fontSize: 64, lineHeight: 78, position: 'relative', zIndex: 1 },
+  small: { color: palette.hydrationText, fontSize: 24, position: 'relative', zIndex: 1 },
+  unit: { color: palette.hydrationText, fontSize: 13 },
+  pct: { color: palette.hydrationText, fontSize: 64, lineHeight: 78, position: 'relative', zIndex: 1 },
 });

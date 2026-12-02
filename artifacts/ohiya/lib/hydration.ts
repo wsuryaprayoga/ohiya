@@ -70,6 +70,22 @@ export function dateKey(t: number) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+export type HydrationStatus = 'low' | 'mid' | 'good';
+
+/** Progress-based visual cue for the home screen, not a medical assessment. */
+export function hydrationStatus(consumedMl: number, targetMl: number): HydrationStatus {
+  const ratio = targetMl > 0 ? consumedMl / targetMl : 0;
+  if (ratio >= 1) return 'good';
+  if (ratio >= 0.5) return 'mid';
+  return 'low';
+}
+
+export function hydrationStatusMessage(status: HydrationStatus) {
+  if (status === 'good') return 'Anda terhidrasi dengan baik. Pertahankan!';
+  if (status === 'mid') return 'Anda kurang terhidrasi. Tingkatkan!';
+  return 'Anda kekurangan cairan. Segera minum!';
+}
+
 /** Date-aware target: accepted step bonus for that day keeps the base it was accepted on. */
 export function targetForDay(data: Pick<UserData, 'settings' | 'stepTargets'>, t: number) {
   const d = data.stepTargets[dateKey(t)];

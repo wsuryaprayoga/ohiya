@@ -10,6 +10,7 @@ import { useHydration } from '@/context/HydrationContext';
 import { useAppIdentity } from '@/context/AppIdentityContext';
 import {
   addDays, currentStreak, dateKey, DRINKS, DrinkType, drinkLabel, fmtLongDate, fmtTime, nextReminder, startOfDay, totalBetween,
+  hydrationStatus, hydrationStatusMessage,
 } from '@/lib/hydration';
 import { HydrationCircle } from '@/components/HydrationCircle';
 import { LogSheet } from '@/components/LogSheet';
@@ -61,7 +62,7 @@ export default function Home() {
   const inbox = useReminderInbox();
   const unreadNudges = (familyDashboard?.reminders.filter((item) => !item.read && new Date(item.createdAt).getTime() <= Date.now()).length ?? 0) + inbox.messages.filter((item) => !item.read && item.timestamp <= Date.now()).length;
   const name = settings.displayName || user?.firstName || 'Teman';
-  const remaining = Math.max(0, todayTarget - consumed);
+  const hydrationMessage = hydrationStatusMessage(hydrationStatus(consumed, todayTarget));
   const celebrationDay = dateKey(Date.now());
   useEffect(() => {
     if (status !== 'ready' || !userId) return;
@@ -136,13 +137,7 @@ export default function Home() {
         <View style={{ marginTop: 18 }}>
           <HydrationCircle consumedMl={consumed} targetMl={todayTarget} />
         </View>
-        <T style={styles.remaining}>
-          {consumed === 0
-            ? 'Belum ada catatan hari ini. Mulai dengan segelas air.'
-            : remaining > 0
-              ? `${remaining.toLocaleString('id-ID')} ml lagi menuju target`
-              : 'Target hari ini tercapai. Hebat!'}
-        </T>
+        <T style={styles.remaining}>{hydrationMessage}</T>
 
         <View style={styles.infoRow}>
           <View style={styles.infoBox}>

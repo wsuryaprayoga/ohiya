@@ -67,6 +67,17 @@ test('goal celebration triggers only when intake crosses the unchanged daily tar
   assert.equal(celebration.crossedGoalTarget(previous, { ...previous, owner: 'user-b' }), false);
   assert.equal(celebration.crossedGoalTarget(null, { ...previous, consumed: 2500 }), false);
 });
+test('home hydration message and urine-inspired color state follow daily target progress', () => {
+  assert.equal(hydration.hydrationStatus(0, 2000), 'low');
+  assert.equal(hydration.hydrationStatus(999, 2000), 'low');
+  assert.equal(hydration.hydrationStatus(1000, 2000), 'mid');
+  assert.equal(hydration.hydrationStatus(1999, 2000), 'mid');
+  assert.equal(hydration.hydrationStatus(2000, 2000), 'good');
+  assert.equal(hydration.hydrationStatus(2600, 2000), 'good');
+  assert.equal(hydration.hydrationStatusMessage('low'), 'Anda kekurangan cairan. Segera minum!');
+  assert.equal(hydration.hydrationStatusMessage('mid'), 'Anda kurang terhidrasi. Tingkatkan!');
+  assert.equal(hydration.hydrationStatusMessage('good'), 'Anda terhidrasi dengan baik. Pertahankan!');
+});
 test('Duta totals use only the selected 3, 6 or 12 chart months, including empty data', () => {
   const chart = Array.from({ length: 12 }, (_, i) => ({ recruits: i + 1, network: i * 2 }));
   assert.deepEqual(display.growthTotals(chart.slice(-3)), { recruits: 33, network: 60 });
